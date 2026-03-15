@@ -1,0 +1,68 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { OpenTweetClient } from '../api-client.js';
+
+export function registerSchedulingTools(server: McpServer, client: OpenTweetClient) {
+  server.tool(
+    'opentweet_publish_tweet',
+    'Publish an existing draft or scheduled tweet immediately to X/Twitter. Requires an active subscription and X account connection.',
+    {
+      id: z.string().describe('The tweet/post ID to publish now'),
+    },
+    { destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    async ({ id }) => {
+      try {
+        const result = await client.publishPost(id);
+        return {
+          content: [{
+            type: 'text' as const,
+            text: `Tweet published to X!\n\nID: ${result.id}\nStatus: ${result.status}\nText: ${result.text}\nX Post ID: ${result.x_post_id}\nURL: ${result.url}`,
+          }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
+    'opentweet_batch_schedule',
+    'Schedule multiple tweets at once. Each tweet must already exist as a draft. Provide an array of post IDs with their scheduled dates.',
+    {
+      schedules: z.array(z.object({
+        post_id: z.string().describe('The tweet/post ID'),
+        scheduled_date: z.string().describe('ISO 8601 date-time (e.g. "2026-03-15T09:00:00Z")'),
+      })).min(1).max(50).describe('Array of {post_id, scheduled_date} pairs (max 50)'),
+      community_id: z.string().optional().describe('Optional X Community ID to post to'),
+      share_with_followers: z.boolean().optional().describe('Share community posts with followers too'),
+    },
+    { destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    async ({ schedules, community_id, share_with_followers }) => {
+      try {
+        const result = await client.batchSchedule(schedules, community_id, share_with_followers);
+
+        let text = `${result.message}\n\nScheduled:`;
+        result.scheduled.forEach(p => {
+          text += `\n- ${p.id}: "${p.text.slice(0, 60)}${p.text.length > 60 ? '...' : ''}" → ${p.scheduled_date}`;
+        });
+
+        if (result.errors?.length) {
+          text += `\n\nErrors:`;
+          result.errors.forEach(e => {
+            text += `\n- ${e.post_id}: ${e.error}`;
+          });
+        }
+
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+}

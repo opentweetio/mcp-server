@@ -1,0 +1,239 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { OpenTweetClient } from '../api-client.js';
+
+export function registerPostTools(server: McpServer, client: OpenTweetClient) {
+  server.tool(
+    'opentweet_create_tweet',
+    'Create a tweet. Can save as draft, schedule for a specific time, or publish immediately to X.',
+    {
+      text: z.string().max(280).describe('Tweet text content (max 280 characters)'),
+      category: z.string().optional().describe('Category/topic tag (e.g. "Tech", "Marketing"). Defaults to "General"'),
+      scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule the tweet (e.g. "2026-03-15T09:00:00Z"). Omit to save as draft.'),
+      publish_now: z.boolean().optional().describe('Set to true to publish immediately to X instead of saving as draft'),
+      media_urls: z.array(z.string()).optional().describe('Array of media URLs (upload first with opentweet_upload_media)'),
+    },
+    { destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    async ({ text, category, scheduled_date, publish_now, media_urls }) => {
+      try {
+        const result = await client.createPost({
+          text,
+          category,
+          scheduled_date,
+          publish_now,
+          media_urls,
+        });
+        const post = result.posts[0];
+        let statusLine = post.status === 'posted'
+          ? `Published to X`
+          : post.status === 'scheduled'
+            ? `Scheduled for ${post.scheduled_date}`
+            : 'Saved as draft';
+        let lines = `Tweet created successfully.\n\nStatus: ${statusLine}\nID: ${post.id}\nText: ${post.text}\nCategory: ${post.category}`;
+        if (post.url) lines += `\nURL: ${post.url}`;
+        if (post.x_post_id) lines += `\nX Post ID: ${post.x_post_id}`;
+        return {
+          content: [{
+            type: 'text' as const,
+            text: lines,
+          }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
+    'opentweet_create_thread',
+    'Create a Twitter/X thread (multiple connected tweets posted as a chain).',
+    {
+      tweets: z.array(z.string().max(280)).min(2).max(25).describe('Array of tweet texts in order (each max 280 chars, 2-25 tweets)'),
+      category: z.string().optional().describe('Category/topic tag'),
+      scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule. Omit to save as draft.'),
+      publish_now: z.boolean().optional().describe('Set to true to publish immediately'),
+    },
+    { destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    async ({ tweets, category, scheduled_date, publish_now }) => {
+      try {
+        const result = await client.createPost({
+          text: tweets[0],
+          is_thread: true,
+          thread_tweets: tweets.slice(1),
+          category,
+          scheduled_date,
+          publish_now,
+        });
+        const post = result.posts[0];
+        let statusLine = post.status === 'posted'
+          ? 'Published to X'
+          : post.status === 'scheduled'
+            ? `Scheduled for ${post.scheduled_date}`
+            : 'Saved as draft';
+        let lines = `Thread created (${tweets.length} tweets).\n\nStatus: ${statusLine}\nID: ${post.id}\nFirst tweet: ${tweets[0]}`;
+        if (post.url) lines += `\nURL: ${post.url}`;
+        return {
+          content: [{
+            type: 'text' as const,
+            text: lines,
+          }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
+    'opentweet_list_tweets',
+    'List your tweets with optional filtering by status. Returns paginated results.',
+    {
+      status: z.enum(['scheduled', 'posted', 'draft', 'failed']).optional().describe('Filter by status: "scheduled" (upcoming), "posted" (published), "draft" (unscheduled), "failed" (errors)'),
+      page: z.number().int().min(1).optional().describe('Page number (default 1)'),
+      limit: z.number().int().min(1).max(100).optional().describe('Results per page (default 20, max 100)'),
+    },
+    { readOnlyHint: true },
+    async ({ status, page, limit }) => {
+      try {
+        const result = await client.listPosts({ status, page, limit });
+        if (result.posts.length === 0) {
+          return {
+            content: [{
+              type: 'text' as const,
+              text: status
+                ? `No ${status} tweets found.`
+                : 'No tweets found.',
+            }],
+          };
+        }
+
+        const lines = result.posts.map((p, i) => {
+          const num = ((result.pagination.page - 1) * result.pagination.limit) + i + 1;
+          const statusLabel = p.status === 'scheduled'
+            ? `SCHEDULED ${p.scheduled_date}`
+            : p.status.toUpperCase();
+          const preview = p.text.length > 100 ? p.text.slice(0, 100) + '...' : p.text;
+          let line = `${num}. [${statusLabel}] (${p.id})\n   ${preview}`;
+          if (p.url) line += `\n   URL: ${p.url}`;
+          return line;
+        });
+
+        const { pagination: pg } = result;
+        return {
+          content: [{
+            type: 'text' as const,
+            text: `Tweets (page ${pg.page}/${pg.pages}, ${pg.total} total):\n\n${lines.join('\n\n')}`,
+          }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
+    'opentweet_get_tweet',
+    'Get full details of a specific tweet by its ID.',
+    {
+      id: z.string().describe('The tweet/post ID'),
+    },
+    { readOnlyHint: true },
+    async ({ id }) => {
+      try {
+        const post = await client.getPost(id);
+        let statusLabel = post.status === 'posted'
+          ? `Posted on ${post.posted_date}`
+          : post.status === 'failed'
+            ? `Failed: ${post.failed_reason}`
+            : post.status === 'scheduled'
+              ? `Scheduled for ${post.scheduled_date}`
+              : 'Draft';
+
+        let text = `Tweet Details:\n\nID: ${post.id}\nStatus: ${statusLabel}\nCategory: ${post.category}\nText: ${post.text}`;
+        if (post.is_thread && post.thread_tweets) {
+          text += `\n\nThread (${post.thread_tweets.length + 1} tweets):\n1. ${post.text}`;
+          post.thread_tweets.forEach((t, i) => {
+            text += `\n${i + 2}. ${t}`;
+          });
+        }
+        if (post.url) text += `\nURL: ${post.url}`;
+        if (post.x_post_id) text += `\nX Post ID: ${post.x_post_id}`;
+        if (post.media_urls?.length) text += `\nMedia: ${post.media_urls.join(', ')}`;
+
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
+    'opentweet_update_tweet',
+    'Update an existing tweet. Can change text, category, schedule, or media. Cannot edit already-posted tweets.',
+    {
+      id: z.string().describe('The tweet/post ID to update'),
+      text: z.string().max(280).optional().describe('New tweet text'),
+      category: z.string().optional().describe('New category'),
+      scheduled_date: z.string().nullable().optional().describe('New schedule date (ISO 8601), or null to unschedule'),
+      media_urls: z.array(z.string()).optional().describe('New media URLs (replaces existing)'),
+    },
+    { destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    async ({ id, text, category, scheduled_date, media_urls }) => {
+      try {
+        const updated = await client.updatePost(id, {
+          text,
+          category,
+          scheduled_date,
+          media_urls,
+        });
+        let lines = `Tweet updated.\n\nID: ${updated.id}\nStatus: ${updated.status}\nText: ${updated.text}\nCategory: ${updated.category}\nScheduled: ${updated.scheduled_date || 'Not scheduled (draft)'}`;
+        if (updated.url) lines += `\nURL: ${updated.url}`;
+        return {
+          content: [{
+            type: 'text' as const,
+            text: lines,
+          }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
+    'opentweet_delete_tweet',
+    'Permanently delete a tweet. This cannot be undone.',
+    {
+      id: z.string().describe('The tweet/post ID to delete'),
+    },
+    { destructiveHint: true, idempotentHint: true },
+    async ({ id }) => {
+      try {
+        await client.deletePost(id);
+        return {
+          content: [{ type: 'text' as const, text: `Tweet ${id} deleted successfully.` }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+}

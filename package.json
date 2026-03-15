@@ -1,0 +1,53 @@
+{
+  "name": "@opentweet/mcp-server",
+  "version": "1.1.2",
+  "description": "OpenTweet MCP Server - Manage your Twitter/X presence from any AI assistant",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "opentweet-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run build",
+    "build:mcpb": "bash scripts/build-mcpb.sh"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "opentweet",
+    "twitter",
+    "x",
+    "tweet",
+    "scheduling",
+    "ai",
+    "claude",
+    "automation"
+  ],
+  "author": "OpenTweet <hello@opentweet.io>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/opentweetio/mcp-server"
+  },
+  "homepage": "https://opentweet.io/mcp",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/node": "^22.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ]
+}

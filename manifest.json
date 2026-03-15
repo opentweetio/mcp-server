@@ -1,0 +1,90 @@
+{
+  "manifest_version": "0.3",
+  "name": "opentweet",
+  "display_name": "OpenTweet",
+  "version": "1.1.2",
+  "description": "Schedule and manage your X (Twitter) posts directly from Claude.",
+  "long_description": "OpenTweet MCP server for Claude Desktop. Create and schedule tweets, build multi-tweet threads, publish directly to X, track your posting analytics and streaks, manage your evergreen content queue, and upload media. Requires an OpenTweet account and API key from https://opentweet.io/developer",
+  "author": {
+    "name": "OpenTweet",
+    "email": "hello@opentweet.io",
+    "url": "https://opentweet.io"
+  },
+  "license": "MIT",
+  "homepage": "https://opentweet.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/opentweetio/mcp-server"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/dist/index.js"],
+      "env": {
+        "OPENTWEET_API_KEY": "${user_config.api_key}"
+      }
+    }
+  },
+  "user_config": {
+    "api_key": {
+      "type": "string",
+      "title": "OpenTweet API Key",
+      "description": "Your OpenTweet API key (starts with ot_). Get one at https://opentweet.io/developer",
+      "required": true,
+      "sensitive": true
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "icon": "icon.png",
+  "privacy_policies": ["https://opentweet.io/privacy"],
+  "tools": [
+    { "name": "opentweet_create_tweet", "description": "Create a tweet (draft, scheduled, or publish now)" },
+    { "name": "opentweet_create_thread", "description": "Create a multi-tweet thread (2-25 tweets)" },
+    { "name": "opentweet_list_tweets", "description": "List tweets with status filters and pagination" },
+    { "name": "opentweet_get_tweet", "description": "Get full details of a specific tweet" },
+    { "name": "opentweet_update_tweet", "description": "Edit tweet text, category, schedule, or media" },
+    { "name": "opentweet_delete_tweet", "description": "Permanently delete a tweet" },
+    { "name": "opentweet_publish_tweet", "description": "Publish a draft or scheduled tweet immediately to X" },
+    { "name": "opentweet_batch_schedule", "description": "Schedule up to 50 tweets at once" },
+    { "name": "opentweet_get_analytics", "description": "Get posting stats, streaks, trends, and engagement" },
+    { "name": "opentweet_get_account", "description": "Get account status, subscription, and limits" },
+    { "name": "opentweet_upload_media", "description": "Upload images or videos for use in tweets" },
+    { "name": "opentweet_get_evergreen_settings", "description": "Get evergreen queue settings and pool stats" },
+    { "name": "opentweet_update_evergreen_settings", "description": "Update evergreen queue settings" },
+    { "name": "opentweet_list_evergreen_posts", "description": "List posts in the evergreen pool" },
+    { "name": "opentweet_add_to_evergreen", "description": "Add a post to the evergreen queue pool" },
+    { "name": "opentweet_update_evergreen_post", "description": "Update an evergreen post's cooldown or pause status" },
+    { "name": "opentweet_remove_from_evergreen", "description": "Remove a post from the evergreen pool" },
+    { "name": "opentweet_get_evergreen_history", "description": "View evergreen publishing history" }
+  ],
+  "prompts": [
+    {
+      "name": "weekly_content_plan",
+      "description": "Generate a week of tweet content",
+      "text": "Help me create a content plan for the next 7 days. Look at my recent tweets and analytics to understand my style and what performs well. Then generate 7-14 tweet drafts covering a mix of topics, and schedule them at optimal times throughout the week."
+    },
+    {
+      "name": "review_and_schedule_drafts",
+      "description": "Review drafts and suggest optimal scheduling",
+      "text": "Review all my current draft tweets. For each one, suggest any improvements to the text, then recommend optimal posting times based on my analytics. Help me schedule the best ones."
+    },
+    {
+      "name": "content_from_url",
+      "description": "Generate tweets from a URL or topic",
+      "text": "I want to create tweets about a specific topic or based on content from a URL. Help me generate 3-5 tweet variations with different angles and tones that I can review and schedule."
+    },
+    {
+      "name": "performance_review",
+      "description": "Analyze performance and get suggestions",
+      "text": "Analyze my posting analytics, including streaks, engagement trends, and best performing times. Give me actionable suggestions to improve my Twitter/X presence and help me plan next steps."
+    }
+  ],
+  "keywords": ["twitter", "x", "tweet", "scheduling", "social media", "content", "analytics", "evergreen"]
+}
