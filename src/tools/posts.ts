@@ -7,7 +7,7 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
     'opentweet_create_tweet',
     'Create a tweet. Can save as draft, schedule for a specific time, or publish immediately to X.',
     {
-      text: z.string().max(280).describe('Tweet text content (max 280 characters)'),
+      text: z.string().max(25000).describe('Tweet text content (max 280 characters for free X accounts, up to 25,000 for Premium+)'),
       category: z.string().optional().describe('Category/topic tag (e.g. "Tech", "Marketing"). Defaults to "General"'),
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule the tweet (e.g. "2026-03-15T09:00:00Z"). Omit to save as draft.'),
       publish_now: z.boolean().optional().describe('Set to true to publish immediately to X instead of saving as draft'),
@@ -51,7 +51,7 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
     'opentweet_create_thread',
     'Create a Twitter/X thread (multiple connected tweets posted as a chain).',
     {
-      tweets: z.array(z.string().max(280)).min(2).max(25).describe('Array of tweet texts in order (each max 280 chars, 2-25 tweets)'),
+      tweets: z.array(z.string().max(25000)).min(2).max(25).describe('Array of tweet texts in order (max 280 chars per tweet for free X accounts, up to 25,000 for Premium+)'),
       category: z.string().optional().describe('Category/topic tag'),
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule. Omit to save as draft.'),
       publish_now: z.boolean().optional().describe('Set to true to publish immediately'),
@@ -184,7 +184,7 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
     'Update an existing tweet. Can change text, category, schedule, or media. Cannot edit already-posted tweets.',
     {
       id: z.string().describe('The tweet/post ID to update'),
-      text: z.string().max(280).optional().describe('New tweet text'),
+      text: z.string().max(25000).optional().describe('New tweet text (max 280 chars for free X accounts, up to 25,000 for Premium+)'),
       category: z.string().optional().describe('New category'),
       scheduled_date: z.string().nullable().optional().describe('New schedule date (ISO 8601), or null to unschedule'),
       media_urls: z.array(z.string()).optional().describe('New media URLs (replaces existing)'),
