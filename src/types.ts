@@ -30,10 +30,22 @@ export interface Post {
   community_id?: string;
   share_with_followers?: boolean;
   x_post_id?: string;
+  x_account_id?: string | null;
   url?: string | null;
   review_status?: string;
   created_at: string;
   updated_at?: string;
+}
+
+export interface XAccountInfo {
+  id: string;
+  x_handle: string;
+  x_name: string;
+  is_primary: boolean;
+  nickname: string | null;
+  x_subscription_type?: string;
+  connected_at?: string;
+  profile_image_url?: string | null;
 }
 
 export interface AccountStatus {
@@ -57,6 +69,7 @@ export interface AccountStatus {
     posted_posts: number;
     draft_posts: number;
   };
+  accounts?: XAccountInfo[];
 }
 
 export interface AnalyticsOverview {

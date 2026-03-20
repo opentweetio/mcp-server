@@ -38,11 +38,12 @@ export function registerSchedulingTools(server: McpServer, client: OpenTweetClie
       })).min(1).max(50).describe('Array of {post_id, scheduled_date} pairs (max 50)'),
       community_id: z.string().optional().describe('Optional X Community ID to post to'),
       share_with_followers: z.boolean().optional().describe('Share community posts with followers too'),
+      x_account_id: z.string().optional().describe('Target X account ID (for multi-account users)'),
     },
     { destructiveHint: true, idempotentHint: true, openWorldHint: true },
-    async ({ schedules, community_id, share_with_followers }) => {
+    async ({ schedules, community_id, share_with_followers, x_account_id }) => {
       try {
-        const result = await client.batchSchedule(schedules, community_id, share_with_followers);
+        const result = await client.batchSchedule(schedules, community_id, share_with_followers, x_account_id);
 
         let text = `${result.message}\n\nScheduled:`;
         result.scheduled.forEach(p => {

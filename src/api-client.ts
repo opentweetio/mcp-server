@@ -5,6 +5,7 @@ import type {
   AccountStatus,
   AnalyticsOverview,
   UploadResponse,
+  XAccountInfo,
 } from './types.js';
 
 export class OpenTweetClient {
@@ -57,11 +58,13 @@ export class OpenTweetClient {
     status?: string;
     page?: number;
     limit?: number;
+    x_account_id?: string;
   } = {}): Promise<PaginatedResponse<Post>> {
     const searchParams = new URLSearchParams();
     if (params.status) searchParams.set('status', params.status);
     if (params.page) searchParams.set('page', String(params.page));
     if (params.limit) searchParams.set('limit', String(params.limit));
+    if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
     const qs = searchParams.toString();
     return this.request<PaginatedResponse<Post>>('GET', `/posts${qs ? `?${qs}` : ''}`);
   }
@@ -81,6 +84,7 @@ export class OpenTweetClient {
     community_id?: string;
     share_with_followers?: boolean;
     publish_now?: boolean;
+    x_account_id?: string;
   }): Promise<{ success: boolean; count: number; posts: Post[]; message?: string }> {
     return this.request('POST', '/posts', data as unknown as Record<string, unknown>);
   }
@@ -140,17 +144,19 @@ export class OpenTweetClient {
   async batchSchedule(schedules: Array<{
     post_id: string;
     scheduled_date: string;
-  }>, communityId?: string, shareWithFollowers?: boolean): Promise<{
+  }>, communityId?: string, shareWithFollowers?: boolean, xAccountId?: string): Promise<{
     success: boolean;
     message: string;
     scheduled: Array<{ id: string; text: string; scheduled_date: string }>;
     errors?: Array<{ post_id: string; error: string }>;
   }> {
-    return this.request('POST', '/posts/batch-schedule', {
+    const body: Record<string, unknown> = {
       schedules,
       community_id: communityId,
       share_with_followers: shareWithFollowers,
-    });
+    };
+    if (xAccountId) body.x_account_id = xAccountId;
+    return this.request('POST', '/posts/batch-schedule', body);
   }
 
   // Account
@@ -158,20 +164,27 @@ export class OpenTweetClient {
     return this.request<AccountStatus>('GET', '/me');
   }
 
+  async listAccounts(): Promise<{ accounts: XAccountInfo[] }> {
+    return this.request<{ accounts: XAccountInfo[] }>('GET', '/accounts');
+  }
+
   // Analytics
-  async getAnalyticsOverview(): Promise<AnalyticsOverview> {
-    return this.request<AnalyticsOverview>('GET', '/analytics/overview');
+  async getAnalyticsOverview(xAccountId?: string): Promise<AnalyticsOverview> {
+    const qs = xAccountId ? `?x_account_id=${xAccountId}` : '';
+    return this.request<AnalyticsOverview>('GET', `/analytics/overview${qs}`);
   }
 
   async getTweetAnalytics(params: {
     period?: string;
     sort_by?: string;
     limit?: number;
+    x_account_id?: string;
   } = {}): Promise<Record<string, unknown>> {
     const searchParams = new URLSearchParams();
     if (params.period) searchParams.set('period', params.period);
     if (params.sort_by) searchParams.set('sort_by', params.sort_by);
     if (params.limit) searchParams.set('limit', String(params.limit));
+    if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
     const qs = searchParams.toString();
     return this.request<Record<string, unknown>>('GET', `/analytics/tweets${qs ? `?${qs}` : ''}`);
   }
@@ -181,8 +194,9 @@ export class OpenTweetClient {
   }
 
   // Evergreen Queue
-  async getEvergreenSettings(): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>('GET', '/evergreen/settings');
+  async getEvergreenSettings(xAccountId?: string): Promise<Record<string, unknown>> {
+    const qs = xAccountId ? `?x_account_id=${xAccountId}` : '';
+    return this.request<Record<string, unknown>>('GET', `/evergreen/settings${qs}`);
   }
 
   async updateEvergreenSettings(data: {
@@ -198,11 +212,13 @@ export class OpenTweetClient {
     page?: number;
     limit?: number;
     paused?: string;
+    x_account_id?: string;
   } = {}): Promise<Record<string, unknown>> {
     const searchParams = new URLSearchParams();
     if (params.page) searchParams.set('page', String(params.page));
     if (params.limit) searchParams.set('limit', String(params.limit));
     if (params.paused) searchParams.set('paused', params.paused);
+    if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
     const qs = searchParams.toString();
     return this.request<Record<string, unknown>>('GET', `/evergreen/posts${qs ? `?${qs}` : ''}`);
   }
@@ -215,6 +231,7 @@ export class OpenTweetClient {
     is_thread?: boolean;
     thread_tweets?: string[];
     media_urls?: string[];
+    x_account_id?: string;
   }): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>('POST', '/evergreen/posts', data as unknown as Record<string, unknown>);
   }
@@ -238,11 +255,13 @@ export class OpenTweetClient {
     page?: number;
     limit?: number;
     source_id?: string;
+    x_account_id?: string;
   } = {}): Promise<Record<string, unknown>> {
     const searchParams = new URLSearchParams();
     if (params.page) searchParams.set('page', String(params.page));
     if (params.limit) searchParams.set('limit', String(params.limit));
     if (params.source_id) searchParams.set('source_id', params.source_id);
+    if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
     const qs = searchParams.toString();
     return this.request<Record<string, unknown>>('GET', `/evergreen/history${qs ? `?${qs}` : ''}`);
   }

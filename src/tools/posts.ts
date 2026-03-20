@@ -12,9 +12,10 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule the tweet (e.g. "2026-03-15T09:00:00Z"). Omit to save as draft.'),
       publish_now: z.boolean().optional().describe('Set to true to publish immediately to X instead of saving as draft'),
       media_urls: z.array(z.string()).optional().describe('Array of media URLs (upload first with opentweet_upload_media)'),
+      x_account_id: z.string().optional().describe('Target X account ID (for multi-account users). Omit to use primary account.'),
     },
     { destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    async ({ text, category, scheduled_date, publish_now, media_urls }) => {
+    async ({ text, category, scheduled_date, publish_now, media_urls, x_account_id }) => {
       try {
         const result = await client.createPost({
           text,
@@ -22,6 +23,7 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
           scheduled_date,
           publish_now,
           media_urls,
+          x_account_id,
         });
         const post = result.posts[0];
         let statusLine = post.status === 'posted'
@@ -55,9 +57,10 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
       category: z.string().optional().describe('Category/topic tag'),
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule. Omit to save as draft.'),
       publish_now: z.boolean().optional().describe('Set to true to publish immediately'),
+      x_account_id: z.string().optional().describe('Target X account ID (for multi-account users). Omit to use primary account.'),
     },
     { destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    async ({ tweets, category, scheduled_date, publish_now }) => {
+    async ({ tweets, category, scheduled_date, publish_now, x_account_id }) => {
       try {
         const result = await client.createPost({
           text: tweets[0],
@@ -66,6 +69,7 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
           category,
           scheduled_date,
           publish_now,
+          x_account_id,
         });
         const post = result.posts[0];
         let statusLine = post.status === 'posted'
@@ -97,11 +101,12 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
       status: z.enum(['scheduled', 'posted', 'draft', 'failed']).optional().describe('Filter by status: "scheduled" (upcoming), "posted" (published), "draft" (unscheduled), "failed" (errors)'),
       page: z.number().int().min(1).optional().describe('Page number (default 1)'),
       limit: z.number().int().min(1).max(100).optional().describe('Results per page (default 20, max 100)'),
+      x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
     { readOnlyHint: true },
-    async ({ status, page, limit }) => {
+    async ({ status, page, limit, x_account_id }) => {
       try {
-        const result = await client.listPosts({ status, page, limit });
+        const result = await client.listPosts({ status, page, limit, x_account_id });
         if (result.posts.length === 0) {
           return {
             content: [{

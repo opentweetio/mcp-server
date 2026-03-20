@@ -6,11 +6,13 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
   server.tool(
     'opentweet_get_evergreen_settings',
     'Get your evergreen queue settings and pool statistics. Shows whether the queue is enabled, posting frequency, cooldown, and pool size limits.',
-    {},
+    {
+      x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
+    },
     { readOnlyHint: true },
-    async () => {
+    async ({ x_account_id }) => {
       try {
-        const data = await client.getEvergreenSettings() as {
+        const data = await client.getEvergreenSettings(x_account_id) as {
           settings: { enabled: boolean; posts_per_day: number; posting_times: string[]; default_cooldown_days: number; last_processed_at: string | null };
           pool: { total_posts: number; active_posts: number; paused_posts: number; total_published: number; pool_limit: number; can_add_more: boolean; daily_limit: number };
         };
@@ -92,11 +94,12 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       page: z.number().int().min(1).optional().describe('Page number (default 1)'),
       limit: z.number().int().min(1).max(100).optional().describe('Results per page (default 20, max 100)'),
       paused: z.enum(['true', 'false']).optional().describe('Filter by paused status'),
+      x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
     { readOnlyHint: true },
-    async ({ page, limit, paused }) => {
+    async ({ page, limit, paused, x_account_id }) => {
       try {
-        const data = await client.listEvergreenPosts({ page, limit, paused }) as {
+        const data = await client.listEvergreenPosts({ page, limit, paused, x_account_id }) as {
           posts: Array<{
             id: string; text: string; category: string; cooldown_days: number | null;
             last_posted_at: string | null; times_posted: number; paused: boolean;
@@ -151,9 +154,10 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       is_thread: z.boolean().optional().describe('Whether this is a thread'),
       thread_tweets: z.array(z.string().max(280)).optional().describe('Thread tweets (if is_thread is true)'),
       media_urls: z.array(z.string()).optional().describe('Media URLs for the post'),
+      x_account_id: z.string().optional().describe('Target X account ID (for multi-account users)'),
     },
     { destructiveHint: true, idempotentHint: false },
-    async ({ post_id, text, category, cooldown_days, is_thread, thread_tweets, media_urls }) => {
+    async ({ post_id, text, category, cooldown_days, is_thread, thread_tweets, media_urls, x_account_id }) => {
       try {
         const requestData: Record<string, unknown> = {};
         if (post_id) requestData.post_id = post_id;
@@ -163,10 +167,11 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
         if (is_thread) requestData.is_thread = is_thread;
         if (thread_tweets) requestData.thread_tweets = thread_tweets;
         if (media_urls) requestData.media_urls = media_urls;
+        if (x_account_id) requestData.x_account_id = x_account_id;
 
         const data = await client.addEvergreenPost(requestData as {
           post_id?: string; text?: string; category?: string; cooldown_days?: number;
-          is_thread?: boolean; thread_tweets?: string[]; media_urls?: string[];
+          is_thread?: boolean; thread_tweets?: string[]; media_urls?: string[]; x_account_id?: string;
         }) as {
           success: boolean;
           post: { id: string; text: string; category: string; cooldown_days: number | null; paused: boolean; times_posted: number };
@@ -254,11 +259,12 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       page: z.number().int().min(1).optional().describe('Page number (default 1)'),
       limit: z.number().int().min(1).max(100).optional().describe('Results per page (default 20, max 100)'),
       source_id: z.string().optional().describe('Filter by source evergreen post ID to see history for a specific post'),
+      x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
     { readOnlyHint: true },
-    async ({ page, limit, source_id }) => {
+    async ({ page, limit, source_id, x_account_id }) => {
       try {
-        const data = await client.getEvergreenHistory({ page, limit, source_id }) as {
+        const data = await client.getEvergreenHistory({ page, limit, source_id, x_account_id }) as {
           posts: Array<{
             id: string; status: string; source_id: string; text: string; category: string;
             scheduled_date: string | null; posted: boolean; posted_date: string | null;

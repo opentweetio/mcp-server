@@ -11,12 +11,13 @@ export function registerAnalyticsTools(server: McpServer, client: OpenTweetClien
         .describe('Type of analytics: "overview" (default, posting stats + streaks + trends), "tweets" (per-tweet engagement, requires Advanced plan), "best_times" (optimal posting hours/days)'),
       period: z.string().optional().describe('Time period for tweet analytics (e.g. "7d", "30d", "90d"). Only for type="tweets".'),
       sort_by: z.string().optional().describe('Sort tweet analytics by metric (e.g. "impressions", "engagement_rate"). Only for type="tweets".'),
+      x_account_id: z.string().optional().describe('Filter analytics by X account ID (for multi-account users)'),
     },
     { readOnlyHint: true },
-    async ({ type = 'overview', period, sort_by }) => {
+    async ({ type = 'overview', period, sort_by, x_account_id }) => {
       try {
         if (type === 'overview') {
-          const data = await client.getAnalyticsOverview();
+          const data = await client.getAnalyticsOverview(x_account_id);
           const { stats: s, streaks: st, trends: t, categories } = data;
 
           let text = `📊 Posting Analytics Overview\n\n`;
@@ -49,7 +50,7 @@ export function registerAnalyticsTools(server: McpServer, client: OpenTweetClien
         }
 
         if (type === 'tweets') {
-          const data = await client.getTweetAnalytics({ period, sort_by });
+          const data = await client.getTweetAnalytics({ period, sort_by, x_account_id });
           return {
             content: [{
               type: 'text' as const,
