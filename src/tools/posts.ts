@@ -13,9 +13,11 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
       publish_now: z.boolean().optional().describe('Set to true to publish immediately to X instead of saving as draft'),
       media_urls: z.array(z.string()).optional().describe('Array of media URLs (upload first with opentweet_upload_media)'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users). Omit to use primary account.'),
+      auto_retweet: z.boolean().optional().describe('Enable auto-retweet after posting. The tweet will be retweeted automatically after the specified offset.'),
+      auto_retweet_offset_minutes: z.number().int().optional().describe('Minutes to wait before auto-retweeting (e.g. 60, 120, 240, 480, 1440). Defaults to 60.'),
     },
     { destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    async ({ text, category, scheduled_date, publish_now, media_urls, x_account_id }) => {
+    async ({ text, category, scheduled_date, publish_now, media_urls, x_account_id, auto_retweet, auto_retweet_offset_minutes }) => {
       try {
         const result = await client.createPost({
           text,
@@ -24,6 +26,8 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
           publish_now,
           media_urls,
           x_account_id,
+          auto_retweet_enabled: auto_retweet,
+          auto_retweet_offset_minutes: auto_retweet ? (auto_retweet_offset_minutes || 60) : undefined,
         });
         const post = result.posts[0];
         let statusLine = post.status === 'posted'
@@ -58,9 +62,11 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule. Omit to save as draft.'),
       publish_now: z.boolean().optional().describe('Set to true to publish immediately'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users). Omit to use primary account.'),
+      auto_retweet: z.boolean().optional().describe('Enable auto-retweet after posting'),
+      auto_retweet_offset_minutes: z.number().int().optional().describe('Minutes to wait before auto-retweeting (e.g. 60, 120, 240). Defaults to 60.'),
     },
     { destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    async ({ tweets, category, scheduled_date, publish_now, x_account_id }) => {
+    async ({ tweets, category, scheduled_date, publish_now, x_account_id, auto_retweet, auto_retweet_offset_minutes }) => {
       try {
         const result = await client.createPost({
           text: tweets[0],
@@ -70,6 +76,8 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
           scheduled_date,
           publish_now,
           x_account_id,
+          auto_retweet_enabled: auto_retweet,
+          auto_retweet_offset_minutes: auto_retweet ? (auto_retweet_offset_minutes || 60) : undefined,
         });
         const post = result.posts[0];
         let statusLine = post.status === 'posted'
@@ -193,15 +201,25 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
       category: z.string().optional().describe('New category'),
       scheduled_date: z.string().nullable().optional().describe('New schedule date (ISO 8601), or null to unschedule'),
       media_urls: z.array(z.string()).optional().describe('New media URLs (replaces existing)'),
+      is_thread: z.boolean().optional().describe('Convert to/from thread'),
+      thread_tweets: z.array(z.string().max(25000)).optional().describe('Updated thread tweets (excluding the first tweet which is the main text)'),
+      thread_media: z.array(z.array(z.string())).optional().describe('Media URLs per thread tweet (array of arrays)'),
+      community_id: z.string().nullable().optional().describe('X Community ID to post to, or null to remove'),
+      share_with_followers: z.boolean().optional().describe('Share community post with followers too'),
     },
     { destructiveHint: true, idempotentHint: true, openWorldHint: true },
-    async ({ id, text, category, scheduled_date, media_urls }) => {
+    async ({ id, text, category, scheduled_date, media_urls, is_thread, thread_tweets, thread_media, community_id, share_with_followers }) => {
       try {
         const updated = await client.updatePost(id, {
           text,
           category,
           scheduled_date,
           media_urls,
+          is_thread,
+          thread_tweets,
+          thread_media,
+          community_id: community_id ?? undefined,
+          share_with_followers,
         });
         let lines = `Tweet updated.\n\nID: ${updated.id}\nStatus: ${updated.status}\nText: ${updated.text}\nCategory: ${updated.category}\nScheduled: ${updated.scheduled_date || 'Not scheduled (draft)'}`;
         if (updated.url) lines += `\nURL: ${updated.url}`;
@@ -222,16 +240,23 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
 
   server.tool(
     'opentweet_delete_tweet',
-    'Permanently delete a tweet. This cannot be undone.',
+    'Permanently delete a tweet. This cannot be undone. If the tweet was published to X, it will also be deleted from X by default.',
     {
       id: z.string().describe('The tweet/post ID to delete'),
+      delete_from_x: z.boolean().optional().default(true).describe('Whether to also delete the tweet from X/Twitter if it was published. Defaults to true.'),
     },
     { destructiveHint: true, idempotentHint: true },
-    async ({ id }) => {
+    async ({ id, delete_from_x }) => {
       try {
-        await client.deletePost(id);
+        const result = await client.deletePost(id, delete_from_x);
+        let text = `Tweet ${id} deleted successfully.`;
+        if (result.x_deleted) {
+          text += ' Also deleted from X/Twitter.';
+        } else if (result.x_delete_error) {
+          text += ` Warning: failed to delete from X/Twitter: ${result.x_delete_error}`;
+        }
         return {
-          content: [{ type: 'text' as const, text: `Tweet ${id} deleted successfully.` }],
+          content: [{ type: 'text' as const, text }],
         };
       } catch (error) {
         return {

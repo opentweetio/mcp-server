@@ -194,6 +194,55 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
   );
 
   server.tool(
+    'opentweet_get_evergreen_post',
+    'Get full details of a specific evergreen post including its recent publishing history.',
+    {
+      id: z.string().describe('The evergreen post ID'),
+    },
+    { readOnlyHint: true },
+    async ({ id }) => {
+      try {
+        const data = await client.getEvergreenPost(id) as {
+          id: string; text: string; category: string; is_thread: boolean;
+          thread_tweets?: string[]; media_urls?: string[];
+          cooldown_days: number | null; last_posted_at: string | null;
+          times_posted: number; paused: boolean; created_at: string;
+          recent_posts?: Array<{ posted_date: string; x_post_id: string; url: string | null }>;
+        };
+
+        let text = `Evergreen Post Details\n\nID: ${data.id}\nText: ${data.text}\nCategory: ${data.category}`;
+        if (data.is_thread && data.thread_tweets?.length) {
+          text += `\n\nThread (${data.thread_tweets.length + 1} tweets):\n1. ${data.text}`;
+          data.thread_tweets.forEach((t, i) => {
+            text += `\n${i + 2}. ${t}`;
+          });
+        }
+        text += `\n\nCooldown: ${data.cooldown_days || 'default'} days`;
+        text += `\nStatus: ${data.paused ? 'Paused' : 'Active'}`;
+        text += `\nTimes posted: ${data.times_posted}`;
+        text += `\nLast posted: ${data.last_posted_at || 'Never'}`;
+        text += `\nCreated: ${data.created_at}`;
+        if (data.media_urls?.length) text += `\nMedia: ${data.media_urls.join(', ')}`;
+
+        if (data.recent_posts?.length) {
+          text += `\n\nRecent Publishing History:`;
+          data.recent_posts.forEach((p, i) => {
+            text += `\n  ${i + 1}. ${p.posted_date}`;
+            if (p.url) text += ` — ${p.url}`;
+          });
+        }
+
+        return { content: [{ type: 'text' as const, text }] };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
     'opentweet_update_evergreen_post',
     'Update an evergreen post\'s cooldown period or pause/unpause it.',
     {

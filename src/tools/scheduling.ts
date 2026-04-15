@@ -29,6 +29,32 @@ export function registerSchedulingTools(server: McpServer, client: OpenTweetClie
   );
 
   server.tool(
+    'opentweet_schedule_tweet',
+    'Schedule an existing draft tweet for a specific date and time. The post must be a draft (not already posted or an evergreen source).',
+    {
+      id: z.string().describe('The tweet/post ID to schedule'),
+      scheduled_date: z.string().describe('ISO 8601 date-time to schedule (e.g. "2026-03-15T09:00:00Z"). Must be in the future.'),
+    },
+    { destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    async ({ id, scheduled_date }) => {
+      try {
+        const result = await client.schedulePost(id, scheduled_date);
+        return {
+          content: [{
+            type: 'text' as const,
+            text: `Tweet scheduled successfully.\n\nID: ${result.id}\nScheduled for: ${result.scheduled_date}\nText: ${result.text}`,
+          }],
+        };
+      } catch (error) {
+        return {
+          content: [{ type: 'text' as const, text: `Error: ${(error as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.tool(
     'opentweet_batch_schedule',
     'Schedule multiple tweets at once. Each tweet must already exist as a draft. Provide an array of post IDs with their scheduled dates.',
     {
