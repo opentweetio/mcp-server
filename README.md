@@ -69,7 +69,7 @@ Your key starts with `ot_`.
 | `opentweet_create_tweet` | Write | Create a tweet — save as draft, schedule for a specific time, or publish immediately |
 | `opentweet_create_thread` | Write | Create a multi-tweet thread (2–25 tweets) |
 | `opentweet_update_tweet` | Write | Edit tweet text, category, schedule, or media |
-| `opentweet_delete_tweet` | Write | Permanently delete a tweet |
+| `opentweet_delete_tweet` | Write | Delete a tweet from OpenTweet and X/Twitter |
 | `opentweet_upload_media` | Write | Upload images (JPG, PNG, GIF, WebP) or videos (MP4, MOV) to attach to tweets |
 
 ### Scheduling & Publishing

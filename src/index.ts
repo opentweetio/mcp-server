@@ -9,6 +9,7 @@ import { registerAnalyticsTools } from './tools/analytics.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerMediaTools } from './tools/media.js';
 import { registerEvergreenTools } from './tools/evergreen.js';
+import { registerInspirationTools } from './tools/inspiration.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 import { runInstaller } from './installer.js';
@@ -67,6 +68,7 @@ registerAnalyticsTools(server, client);
 registerAccountTools(server, client);
 registerMediaTools(server, client);
 registerEvergreenTools(server, client);
+registerInspirationTools(server, client);
 
 // Register resources
 registerResources(server, client);

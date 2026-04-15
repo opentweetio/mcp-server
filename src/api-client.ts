@@ -85,6 +85,8 @@ export class OpenTweetClient {
     share_with_followers?: boolean;
     publish_now?: boolean;
     x_account_id?: string;
+    auto_retweet_enabled?: boolean;
+    auto_retweet_offset_minutes?: number;
   }): Promise<{ success: boolean; count: number; posts: Post[]; message?: string }> {
     return this.request('POST', '/posts', data as unknown as Record<string, unknown>);
   }
@@ -110,12 +112,15 @@ export class OpenTweetClient {
     thread_media?: string[][];
     community_id?: string;
     share_with_followers?: boolean;
+    auto_retweet_enabled?: boolean;
+    auto_retweet_offset_minutes?: number;
   }): Promise<Post> {
     return this.request<Post>('PUT', `/posts/${id}`, data as unknown as Record<string, unknown>);
   }
 
-  async deletePost(id: string): Promise<{ success: boolean; message: string }> {
-    return this.request('DELETE', `/posts/${id}`);
+  async deletePost(id: string, deleteFromX: boolean = true): Promise<{ success: boolean; message: string; x_deleted?: boolean; x_delete_error?: string }> {
+    const query = deleteFromX ? '' : '?delete_from_x=false';
+    return this.request('DELETE', `/posts/${id}${query}`);
   }
 
   async schedulePost(id: string, scheduledDate: string): Promise<{
@@ -264,6 +269,22 @@ export class OpenTweetClient {
     if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
     const qs = searchParams.toString();
     return this.request<Record<string, unknown>>('GET', `/evergreen/history${qs ? `?${qs}` : ''}`);
+  }
+
+  // Inspiration
+  async searchInspiration(queryString: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('GET', `/inspiration/search?${queryString}`);
+  }
+
+  async repurposeInspiration(data: {
+    tweet_text: string;
+    tweet_author?: string;
+    instructions?: string;
+    tone?: string;
+    save_as_draft?: boolean;
+    x_account_id?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('POST', '/inspiration/repurpose', data as unknown as Record<string, unknown>);
   }
 
   // Upload

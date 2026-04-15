@@ -88,6 +88,32 @@ After generating them, use opentweet_create_tweet to save each as a draft so I c
   );
 
   server.prompt(
+    'find_and_repurpose',
+    'Search X for viral tweets on a topic and repurpose the best ones as your own drafts',
+    {
+      topic: z.string().describe('Topic to search for (e.g. "SaaS growth", "developer productivity", "AI tools")'),
+      count: z.string().optional().describe('Number of tweets to repurpose (default "3")'),
+    },
+    ({ topic, count = '3' }) => ({
+      messages: [{
+        role: 'user' as const,
+        content: {
+          type: 'text' as const,
+          text: `Find and repurpose ${count} viral tweets about: ${topic}
+
+Follow these steps:
+1. Use opentweet_search_inspiration to search for "${topic}" with sort_order "relevancy"
+2. Pick the top ${count} tweets with the highest engagement (likes + retweets)
+3. For each selected tweet, use opentweet_repurpose_tweet to rewrite it in my voice and save as a draft
+4. Show me the original tweets and the repurposed versions side by side
+
+Focus on tweets that have strong, shareable ideas rather than just high numbers.`,
+        },
+      }],
+    })
+  );
+
+  server.prompt(
     'performance_review',
     'Analyze your recent tweet performance and get improvement suggestions',
     {},

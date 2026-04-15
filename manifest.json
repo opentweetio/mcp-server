@@ -50,7 +50,7 @@
     { "name": "opentweet_list_tweets", "description": "List tweets with status filters and pagination" },
     { "name": "opentweet_get_tweet", "description": "Get full details of a specific tweet" },
     { "name": "opentweet_update_tweet", "description": "Edit tweet text, category, schedule, or media" },
-    { "name": "opentweet_delete_tweet", "description": "Permanently delete a tweet" },
+    { "name": "opentweet_delete_tweet", "description": "Delete a tweet from OpenTweet and X/Twitter" },
     { "name": "opentweet_publish_tweet", "description": "Publish a draft or scheduled tweet immediately to X" },
     { "name": "opentweet_batch_schedule", "description": "Schedule up to 50 tweets at once" },
     { "name": "opentweet_get_analytics", "description": "Get posting stats, streaks, trends, and engagement" },

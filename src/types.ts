@@ -33,6 +33,12 @@ export interface Post {
   x_account_id?: string | null;
   url?: string | null;
   review_status?: string;
+  auto_retweet_enabled?: boolean;
+  auto_retweet_offset_minutes?: number | null;
+  auto_retweet_scheduled_at?: string | null;
+  auto_retweet_done?: boolean;
+  auto_retweet_date?: string | null;
+  auto_retweet_failed?: boolean;
   created_at: string;
   updated_at?: string;
 }
