@@ -1,0 +1,30 @@
+# Smithery configuration for @opentweet/mcp-server
+# Docs: https://smithery.ai/docs/build/project-config
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required:
+      - opentweetApiKey
+    properties:
+      opentweetApiKey:
+        type: string
+        title: OpenTweet API Key
+        description: Your OpenTweet API key (starts with "ot_"). Create one at https://opentweet.io/dashboard
+      baseUrl:
+        type: string
+        title: Base URL
+        default: https://opentweet.io
+        description: OpenTweet API base URL. Only change this for self-hosted instances.
+  commandFunction: |-
+    (config) => ({
+      command: 'node',
+      args: ['dist/index.js'],
+      env: {
+        OPENTWEET_API_KEY: config.opentweetApiKey,
+        OPENTWEET_BASE_URL: config.baseUrl || 'https://opentweet.io'
+      }
+    })
+  exampleConfig:
+    opentweetApiKey: ot_example_key_replace_with_your_own
+    baseUrl: https://opentweet.io

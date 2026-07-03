@@ -1,24 +1,39 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.opentweet/mcp",
-  "description": "Manage your Twitter/X presence from any AI assistant — schedule, threads, and more",
+  "description": "Post, schedule, and thread on X (Twitter) from any AI assistant. 30 tools: scheduling, evergreen queue, analytics, media. No X developer account needed.",
   "repository": {
     "url": "https://github.com/opentweetio/mcp-server",
     "source": "github"
   },
-  "version": "1.1.3",
+  "version": "1.2.0",
+  "websiteUrl": "https://opentweet.io/twitter-mcp-server",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.opentweet.io/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer token using your OpenTweet API key (ot_ prefix) from opentweet.io/developer",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@opentweet/mcp-server",
-      "version": "1.1.3",
+      "version": "1.2.0",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "OPENTWEET_API_KEY",
-          "description": "Your OpenTweet API key from opentweet.io/dashboard",
+          "description": "Your OpenTweet API key from opentweet.io/developer",
           "isRequired": true,
           "format": "string",
           "isSecret": true

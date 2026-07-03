@@ -8,7 +8,7 @@ export function registerAnalyticsTools(server: McpServer, client: OpenTweetClien
     'Get your posting analytics including stats, streaks, trends, category breakdown, and recent activity. Use type parameter to get specific analytics.',
     {
       type: z.enum(['overview', 'tweets', 'best_times']).optional()
-        .describe('Type of analytics: "overview" (default, posting stats + streaks + trends), "tweets" (per-tweet engagement, requires Advanced plan), "best_times" (optimal posting hours/days)'),
+        .describe('Type of analytics: "overview" (default, posting stats + streaks + trends), "tweets" (per-tweet engagement), "best_times" (optimal posting hours/days)'),
       period: z.string().optional().describe('Time period for tweet analytics (e.g. "7d", "30d", "90d"). Only for type="tweets".'),
       sort_by: z.string().optional().describe('Sort tweet analytics by metric (e.g. "impressions", "engagement_rate"). Only for type="tweets".'),
       x_account_id: z.string().optional().describe('Filter analytics by X account ID (for multi-account users)'),
@@ -50,23 +50,90 @@ export function registerAnalyticsTools(server: McpServer, client: OpenTweetClien
         }
 
         if (type === 'tweets') {
-          const data = await client.getTweetAnalytics({ period, sort_by, x_account_id });
-          return {
-            content: [{
-              type: 'text' as const,
-              text: `Tweet Engagement Analytics:\n\n${JSON.stringify(data, null, 2)}`,
-            }],
-          };
+          const data: any = await client.getTweetAnalytics({ period, sort_by, x_account_id });
+
+          const fmtPct = (v: unknown) =>
+            typeof v === 'number' ? `${v.toFixed(1)}%` : 'N/A';
+
+          let text = `📈 Tweet Engagement Analytics\n\n`;
+          const summary = data.summary;
+          if (summary) {
+            text += `Summary:\n`;
+            text += `  Tracked tweets: ${summary.totalTrackedTweets ?? summary.total_tracked_tweets ?? 0}\n`;
+            text += `  Avg engagement rate: ${fmtPct(summary.avgEngagementRate ?? summary.avg_engagement_rate)}\n`;
+            text += `  Avg impressions: ${summary.avgImpressions ?? summary.avg_impressions ?? 0}\n`;
+            text += `  Avg likes: ${summary.avgLikes ?? summary.avg_likes ?? 0}\n`;
+            text += `  Avg reposts: ${summary.avgRetweets ?? summary.avg_retweets ?? 0}\n`;
+            text += `  Avg replies: ${summary.avgReplies ?? summary.avg_replies ?? 0}\n`;
+            text += `  Total impressions: ${summary.totalImpressions ?? summary.total_impressions ?? 0}\n\n`;
+          }
+
+          const tweets: any[] = data.tweets ?? data.topPerformers ?? data.top_performers ?? [];
+          if (tweets.length > 0) {
+            text += `Tweets:\n`;
+            tweets.slice(0, 15).forEach((t) => {
+              const preview = (t.text ?? t.postTextPreview ?? t.post_text_preview ?? '')
+                .replace(/\s+/g, ' ')
+                .slice(0, 70);
+              const eng = fmtPct(t.engagementRate ?? t.engagement_rate);
+              const imp = t.impressions ?? t.impressionCount ?? t.impression_count ?? 0;
+              const likes = t.likes ?? t.likeCount ?? t.like_count ?? 0;
+              const rts = t.retweets ?? t.retweetCount ?? t.retweet_count ?? 0;
+              const replies = t.replies ?? t.replyCount ?? t.reply_count ?? 0;
+              text += `\n  "${preview}${preview.length >= 70 ? '…' : ''}"\n`;
+              text += `    Engagement rate: ${eng} | Impressions: ${imp} | Likes: ${likes} | Reposts: ${rts} | Replies: ${replies}\n`;
+            });
+          } else if (!summary) {
+            text += `No tweet engagement data available yet.`;
+          }
+
+          return { content: [{ type: 'text' as const, text: text.trimEnd() }] };
         }
 
         if (type === 'best_times') {
-          const data = await client.getBestTimes();
-          return {
-            content: [{
-              type: 'text' as const,
-              text: `Best Posting Times:\n\n${JSON.stringify(data, null, 2)}`,
-            }],
-          };
+          const data: any = await client.getBestTimes();
+
+          const fmtPct = (v: unknown) =>
+            typeof v === 'number' ? `${v.toFixed(1)}%` : 'N/A';
+
+          const bestHours: any[] = data.best_hours ?? [];
+          const bestDays: any[] = data.best_days ?? [];
+
+          if (data.has_enough_data === false || (bestHours.length === 0 && bestDays.length === 0)) {
+            return {
+              content: [{
+                type: 'text' as const,
+                text: data.message || 'Not enough data to determine best posting times yet.',
+              }],
+            };
+          }
+
+          let text = `🕒 Best Times to Post (engagement-weighted)\n\n`;
+          if (typeof data.median_engagement_rate === 'number') {
+            text += `Median engagement rate: ${fmtPct(data.median_engagement_rate)}\n`;
+          }
+          if (typeof data.peak_engagement_rate === 'number') {
+            text += `Peak engagement rate: ${fmtPct(data.peak_engagement_rate)}\n`;
+          }
+
+          if (bestHours.length > 0) {
+            text += `\nTop hours:\n`;
+            bestHours.slice(0, 5).forEach((h) => {
+              const label = h.label ?? (h.hour !== undefined ? `${h.hour}:00` : 'Unknown');
+              text += `  ${label} — ${h.count ?? 0} posts\n`;
+            });
+          }
+
+          if (bestDays.length > 0) {
+            text += `\nTop days:\n`;
+            bestDays.slice(0, 5).forEach((d) => {
+              text += `  ${d.day ?? 'Unknown'} — ${d.count ?? 0} posts\n`;
+            });
+          }
+
+          if (data.summary) text += `\n${data.summary}`;
+
+          return { content: [{ type: 'text' as const, text: text.trimEnd() }] };
         }
 
         return {

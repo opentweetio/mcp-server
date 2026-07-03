@@ -6,6 +6,8 @@ import type {
   AnalyticsOverview,
   UploadResponse,
   XAccountInfo,
+  GeneratedImage,
+  VideoJob,
 } from './types.js';
 
 export class OpenTweetClient {
@@ -194,8 +196,47 @@ export class OpenTweetClient {
     return this.request<Record<string, unknown>>('GET', `/analytics/tweets${qs ? `?${qs}` : ''}`);
   }
 
-  async getBestTimes(): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>('GET', '/analytics/best-times');
+  async getBestTimes(xAccountId?: string): Promise<Record<string, unknown>> {
+    const qs = xAccountId ? `?x_account_id=${xAccountId}` : '';
+    return this.request<Record<string, unknown>>('GET', `/analytics/best-times${qs}`);
+  }
+
+  async analyzeBestTimes(xAccountId?: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>(
+      'POST',
+      '/analytics/best-times/analyze',
+      xAccountId ? { x_account_id: xAccountId } : undefined
+    );
+  }
+
+  async getTopPosts(params: {
+    sort?: string;
+    days?: number;
+    limit?: number;
+    min_impressions?: number;
+    x_account_id?: string;
+  } = {}): Promise<Record<string, unknown>> {
+    const searchParams = new URLSearchParams();
+    if (params.sort) searchParams.set('sort', params.sort);
+    if (params.days !== undefined) searchParams.set('days', String(params.days));
+    if (params.limit !== undefined) searchParams.set('limit', String(params.limit));
+    if (params.min_impressions !== undefined) searchParams.set('min_impressions', String(params.min_impressions));
+    if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
+    const qs = searchParams.toString();
+    return this.request<Record<string, unknown>>('GET', `/analytics/top-posts${qs ? `?${qs}` : ''}`);
+  }
+
+  async getContentGap(xAccountId?: string): Promise<Record<string, unknown>> {
+    const qs = xAccountId ? `?x_account_id=${xAccountId}` : '';
+    return this.request<Record<string, unknown>>('GET', `/analytics/content-gap${qs}`);
+  }
+
+  async getProfileGrowth(params: { days?: number; x_account_id?: string } = {}): Promise<Record<string, unknown>> {
+    const sp = new URLSearchParams();
+    if (params.days !== undefined) sp.set('days', String(params.days));
+    if (params.x_account_id) sp.set('x_account_id', params.x_account_id);
+    const qs = sp.toString();
+    return this.request<Record<string, unknown>>('GET', `/analytics/profile-growth${qs ? `?${qs}` : ''}`);
   }
 
   // Evergreen Queue
@@ -285,6 +326,24 @@ export class OpenTweetClient {
     x_account_id?: string;
   }): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>('POST', '/inspiration/repurpose', data as unknown as Record<string, unknown>);
+  }
+
+  // Generate
+  async generateImage(prompt: string, aspectRatio?: string, resolution?: '1k' | '2k'): Promise<GeneratedImage> {
+    return this.request<GeneratedImage>('POST', '/generate/image', { prompt, aspect_ratio: aspectRatio, resolution });
+  }
+
+  async generateVideo(prompt: string, aspectRatio?: string, resolution?: '480p' | '720p', duration?: number): Promise<VideoJob> {
+    return this.request<VideoJob>('POST', '/generate/video', {
+      prompt,
+      aspect_ratio: aspectRatio,
+      resolution,
+      duration,
+    });
+  }
+
+  async getVideoStatus(jobId: string): Promise<VideoJob> {
+    return this.request<VideoJob>('GET', `/generate/video/${jobId}`);
   }
 
   // Upload

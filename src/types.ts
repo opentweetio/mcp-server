@@ -125,3 +125,18 @@ export interface ApiError {
   details?: string | string[];
   remaining?: number;
 }
+
+export interface GeneratedImage {
+  url: string;
+  prompt: string;
+  aspect_ratio?: string;
+  resolution?: string;
+}
+
+export interface VideoJob {
+  job_id: string;
+  status: 'processing' | 'completed' | 'failed';
+  message?: string;
+  url?: string;
+  error?: string;
+}

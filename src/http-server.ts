@@ -8,15 +8,23 @@ import { registerAnalyticsTools } from './tools/analytics.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerMediaTools } from './tools/media.js';
 import { registerEvergreenTools } from './tools/evergreen.js';
+import { registerInspirationTools } from './tools/inspiration.js';
+import { registerBestTimeTools } from './tools/best-time.js';
+import { registerTopPostsTools } from './tools/top-posts.js';
+import { registerContentGapTools } from './tools/content-gap.js';
+import { registerProfileAnalyticsTools } from './tools/profile-analytics.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 
 const PORT = parseInt(process.env.MCP_HTTP_PORT || '3002', 10);
 const BASE_URL = process.env.OPENTWEET_BASE_URL || 'https://opentweet.io';
+// Public-facing site URL for browser-facing redirects. Distinct from BASE_URL,
+// which in production is the internal Docker API address (http://app:3000).
+const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://opentweet.io';
 
 function createServer(apiKey: string, baseUrl: string): McpServer {
   const client = new OpenTweetClient({ apiKey, baseUrl });
-  const server = new McpServer({ name: 'opentweet', version: '1.0.0' });
+  const server = new McpServer({ name: 'opentweet', version: '1.2.0' });
 
   registerPostTools(server, client);
   registerSchedulingTools(server, client);
@@ -24,6 +32,11 @@ function createServer(apiKey: string, baseUrl: string): McpServer {
   registerAccountTools(server, client);
   registerMediaTools(server, client);
   registerEvergreenTools(server, client);
+  registerInspirationTools(server, client);
+  registerBestTimeTools(server, client);
+  registerTopPostsTools(server, client);
+  registerContentGapTools(server, client);
+  registerProfileAnalyticsTools(server, client);
   registerResources(server, client);
   registerPrompts(server);
 
@@ -80,8 +93,15 @@ app.post('/mcp', async (req, res) => {
   await transport.handleRequest(req, res, req.body);
 });
 
-// GET and DELETE on /mcp return 405 in stateless mode
-app.get('/mcp', (_req, res) => {
+// GET on /mcp: real browsers and crawlers (which explicitly prefer text/html)
+// are sent to the marketing page so the endpoint stops surfacing a raw JSON 405
+// in search results. MCP clients (Accept: application/json, text/event-stream)
+// and generic */* callers still get the protocol-correct 405 — POST is unchanged.
+app.get('/mcp', (req, res) => {
+  if (req.accepts(['application/json', 'text/html']) === 'text/html') {
+    res.redirect(301, `${SITE_URL}/twitter-mcp-server`);
+    return;
+  }
   res.status(405).json({ error: 'Method not allowed. Use POST for MCP requests (stateless mode).' });
 });
 

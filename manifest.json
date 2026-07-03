@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "opentweet",
   "display_name": "OpenTweet",
-  "version": "1.1.2",
-  "description": "Schedule and manage your X (Twitter) posts directly from Claude.",
-  "long_description": "OpenTweet MCP server for Claude Desktop. Create and schedule tweets, build multi-tweet threads, publish directly to X, track your posting analytics and streaks, manage your evergreen content queue, and upload media. Requires an OpenTweet account and API key from https://opentweet.io/developer",
+  "version": "1.2.0",
+  "description": "Schedule, post, and analyze tweets and threads on X from any AI assistant \u2014 no Twitter API key required.",
+  "long_description": "OpenTweet MCP server. Create and schedule tweets, build multi-tweet threads, publish directly to X, track your posting analytics and streaks, manage your evergreen content queue, and upload media \u2014 all from Claude, Cursor, or any MCP client. No Twitter/X developer account or API key required. Needs an OpenTweet account and API key from https://opentweet.io/developer",
   "author": {
     "name": "OpenTweet",
     "email": "hello@opentweet.io",
@@ -21,7 +21,9 @@
     "entry_point": "server/dist/index.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/server/dist/index.js"],
+      "args": [
+        "${__dirname}/server/dist/index.js"
+      ],
       "env": {
         "OPENTWEET_API_KEY": "${user_config.api_key}"
       }
@@ -37,32 +39,140 @@
     }
   },
   "compatibility": {
-    "platforms": ["darwin", "win32", "linux"],
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
     "runtimes": {
       "node": ">=18.0.0"
     }
   },
   "icon": "icon.png",
-  "privacy_policies": ["https://opentweet.io/privacy"],
+  "privacy_policies": [
+    "https://opentweet.io/privacy"
+  ],
   "tools": [
-    { "name": "opentweet_create_tweet", "description": "Create a tweet (draft, scheduled, or publish now)" },
-    { "name": "opentweet_create_thread", "description": "Create a multi-tweet thread (2-25 tweets)" },
-    { "name": "opentweet_list_tweets", "description": "List tweets with status filters and pagination" },
-    { "name": "opentweet_get_tweet", "description": "Get full details of a specific tweet" },
-    { "name": "opentweet_update_tweet", "description": "Edit tweet text, category, schedule, or media" },
-    { "name": "opentweet_delete_tweet", "description": "Delete a tweet from OpenTweet and X/Twitter" },
-    { "name": "opentweet_publish_tweet", "description": "Publish a draft or scheduled tweet immediately to X" },
-    { "name": "opentweet_batch_schedule", "description": "Schedule up to 50 tweets at once" },
-    { "name": "opentweet_get_analytics", "description": "Get posting stats, streaks, trends, and engagement" },
-    { "name": "opentweet_get_account", "description": "Get account status, subscription, and limits" },
-    { "name": "opentweet_upload_media", "description": "Upload images or videos for use in tweets" },
-    { "name": "opentweet_get_evergreen_settings", "description": "Get evergreen queue settings and pool stats" },
-    { "name": "opentweet_update_evergreen_settings", "description": "Update evergreen queue settings" },
-    { "name": "opentweet_list_evergreen_posts", "description": "List posts in the evergreen pool" },
-    { "name": "opentweet_add_to_evergreen", "description": "Add a post to the evergreen queue pool" },
-    { "name": "opentweet_update_evergreen_post", "description": "Update an evergreen post's cooldown or pause status" },
-    { "name": "opentweet_remove_from_evergreen", "description": "Remove a post from the evergreen pool" },
-    { "name": "opentweet_get_evergreen_history", "description": "View evergreen publishing history" }
+    {
+      "name": "opentweet_create_tweet",
+      "description": "Create a tweet (draft, scheduled, or publish now)"
+    },
+    {
+      "name": "opentweet_create_thread",
+      "description": "Create a multi-tweet thread (2-25 tweets)"
+    },
+    {
+      "name": "opentweet_list_tweets",
+      "description": "List tweets with status filters and pagination"
+    },
+    {
+      "name": "opentweet_get_tweet",
+      "description": "Get full details of a specific tweet"
+    },
+    {
+      "name": "opentweet_update_tweet",
+      "description": "Edit tweet text, category, schedule, or media"
+    },
+    {
+      "name": "opentweet_delete_tweet",
+      "description": "Delete a tweet from OpenTweet and X/Twitter"
+    },
+    {
+      "name": "opentweet_publish_tweet",
+      "description": "Publish a draft or scheduled tweet immediately to X"
+    },
+    {
+      "name": "opentweet_batch_schedule",
+      "description": "Schedule up to 50 tweets at once"
+    },
+    {
+      "name": "opentweet_get_analytics",
+      "description": "Get posting stats, streaks, trends, and engagement"
+    },
+    {
+      "name": "opentweet_get_account",
+      "description": "Get account status, subscription, limits, and connected X accounts"
+    },
+    {
+      "name": "opentweet_list_accounts",
+      "description": "List your connected X/Twitter accounts. Use the returned account IDs with the x_account_id parameter in other tools to post to or target a specific account."
+    },
+    {
+      "name": "opentweet_upload_media",
+      "description": "Upload images or videos for use in tweets"
+    },
+    {
+      "name": "opentweet_generate_image",
+      "description": "Generate an AI image from a text prompt using Grok Imagine (xAI)"
+    },
+    {
+      "name": "opentweet_generate_video",
+      "description": "Generate an AI video from a text prompt using Grok Imagine (xAI)"
+    },
+    {
+      "name": "opentweet_schedule_tweet",
+      "description": "Schedule an existing draft tweet for a specific date and time"
+    },
+    {
+      "name": "opentweet_search_inspiration",
+      "description": "Search X/Twitter for high-performing tweets to find content inspiration"
+    },
+    {
+      "name": "opentweet_repurpose_tweet",
+      "description": "Repurpose an existing tweet with AI, transforming it into your own voice"
+    },
+    {
+      "name": "opentweet_get_best_times",
+      "description": "Get the best times to post on X based on your engagement-weighted history"
+    },
+    {
+      "name": "opentweet_analyze_best_times",
+      "description": "Trigger a fresh analysis of your best posting times from recent tweets"
+    },
+    {
+      "name": "opentweet_get_top_posts",
+      "description": "Get your top-performing tweets ranked by engagement"
+    },
+    {
+      "name": "opentweet_get_content_gaps",
+      "description": "Find topics you engage with as a reader but rarely post about, with hook ideas"
+    },
+    {
+      "name": "opentweet_get_profile_growth",
+      "description": "Get your X profile growth: follower deltas, engagement totals, and rate"
+    },
+    {
+      "name": "opentweet_get_evergreen_settings",
+      "description": "Get evergreen queue settings and pool stats"
+    },
+    {
+      "name": "opentweet_update_evergreen_settings",
+      "description": "Update evergreen queue settings"
+    },
+    {
+      "name": "opentweet_list_evergreen_posts",
+      "description": "List posts in the evergreen pool"
+    },
+    {
+      "name": "opentweet_get_evergreen_post",
+      "description": "Get full details of a specific evergreen post including its publishing history"
+    },
+    {
+      "name": "opentweet_add_to_evergreen",
+      "description": "Add a post to the evergreen queue pool"
+    },
+    {
+      "name": "opentweet_update_evergreen_post",
+      "description": "Update an evergreen post's cooldown or pause status"
+    },
+    {
+      "name": "opentweet_remove_from_evergreen",
+      "description": "Remove a post from the evergreen pool"
+    },
+    {
+      "name": "opentweet_get_evergreen_history",
+      "description": "View evergreen publishing history"
+    }
   ],
   "prompts": [
     {
@@ -86,5 +196,14 @@
       "text": "Analyze my posting analytics, including streaks, engagement trends, and best performing times. Give me actionable suggestions to improve my Twitter/X presence and help me plan next steps."
     }
   ],
-  "keywords": ["twitter", "x", "tweet", "scheduling", "social media", "content", "analytics", "evergreen"]
+  "keywords": [
+    "twitter",
+    "x",
+    "tweet",
+    "scheduling",
+    "social media",
+    "content",
+    "analytics",
+    "evergreen"
+  ]
 }

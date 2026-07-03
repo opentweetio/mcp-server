@@ -10,6 +10,10 @@ import { registerAccountTools } from './tools/account.js';
 import { registerMediaTools } from './tools/media.js';
 import { registerEvergreenTools } from './tools/evergreen.js';
 import { registerInspirationTools } from './tools/inspiration.js';
+import { registerBestTimeTools } from './tools/best-time.js';
+import { registerTopPostsTools } from './tools/top-posts.js';
+import { registerContentGapTools } from './tools/content-gap.js';
+import { registerProfileAnalyticsTools } from './tools/profile-analytics.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 import { runInstaller } from './installer.js';
@@ -69,6 +73,10 @@ registerAccountTools(server, client);
 registerMediaTools(server, client);
 registerEvergreenTools(server, client);
 registerInspirationTools(server, client);
+registerBestTimeTools(server, client);
+registerTopPostsTools(server, client);
+registerContentGapTools(server, client);
+registerProfileAnalyticsTools(server, client);
 
 // Register resources
 registerResources(server, client);

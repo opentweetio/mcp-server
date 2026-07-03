@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["api_key"],
+  "properties": {
+    "api_key": {
+      "type": "string",
+      "title": "OpenTweet API Key",
+      "description": "Your OpenTweet API key (starts with ot_). Create one at https://opentweet.io/developer"
+    }
+  }
+}
