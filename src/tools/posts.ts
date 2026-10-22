@@ -1,23 +1,57 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OpenTweetClient } from '../api-client.js';
+import type { Post, PlatformId } from '../types.js';
+import { PLATFORM_LABELS, formatResults } from './platform-format.js';
+
+const platformsSchema = z
+  .array(z.enum(['x', 'bluesky', 'linkedin']))
+  .min(1)
+  .optional()
+  .describe(
+    'Networks to post to: "x", "bluesky", "linkedin". Pass ["x", "bluesky", "linkedin"] to publish the same content to all three in one call. ' +
+    'Any non-empty subset works, so ["linkedin"] posts to LinkedIn only, and an explicit list is always honoured exactly. ' +
+    'LinkedIn posts go to the connected personal profile, and a thread goes to LinkedIn as one combined post. ' +
+    'Leaving this out is not the same as pinning to X: an unspecified post follows the account auto cross-post setting, ' +
+    'which sends it to every connected network when that setting is on. Call opentweet_list_platforms to see what an ' +
+    'unspecified post would target. A network the user has not connected is reported as skipped rather than failing the call.'
+  );
+
+/**
+ * The networks a post actually landed on, preferring what the API reported over
+ * what the caller asked for. Null when nothing pinned them down, which happens
+ * on an unspecified draft whose fanout is decided at publish time.
+ */
+function targetLabel(post: Post, requested?: PlatformId[]): string | null {
+  const ids = post.results?.length
+    ? post.results.map((r) => r.platform)
+    : post.platforms?.length
+      ? post.platforms
+      : requested;
+  if (!ids?.length) return null;
+  const labels = ids.map((p) => PLATFORM_LABELS[p] ?? p);
+  return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : labels[0];
+}
 
 export function registerPostTools(server: McpServer, client: OpenTweetClient) {
   server.tool(
     'opentweet_create_tweet',
-    'Create a tweet. Can save as draft, schedule for a specific time, or publish immediately to X.',
+    'Create a post. Can save as draft, schedule for a specific time, or publish immediately. ' +
+    'Use the platforms parameter to cross-post the same text to X, Bluesky and LinkedIn in one call. ' +
+    'Omitting platforms leaves the targeting to the account auto cross-post setting rather than pinning the post to X.',
     {
-      text: z.string().max(25000).describe('Tweet text content (max 280 characters for free X accounts, up to 25,000 for Premium+)'),
+      text: z.string().max(25000).describe('Post text content (max 280 characters for free X accounts, up to 25,000 for Premium+; Bluesky caps at 300 characters, LinkedIn at 3,000)'),
       category: z.string().optional().describe('Category/topic tag (e.g. "Tech", "Marketing"). Defaults to "General"'),
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule the tweet (e.g. "2026-03-15T09:00:00Z"). Omit to save as draft.'),
-      publish_now: z.boolean().optional().describe('Set to true to publish immediately to X instead of saving as draft'),
+      publish_now: z.boolean().optional().describe('Set to true to publish immediately instead of saving as draft'),
       media_urls: z.array(z.string()).optional().describe('Array of media URLs (upload first with opentweet_upload_media)'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users). Omit to use primary account.'),
-      auto_retweet: z.boolean().optional().describe('Enable auto-retweet after posting. The tweet will be retweeted automatically after the specified offset.'),
+      platforms: platformsSchema,
+      auto_retweet: z.boolean().optional().describe('Enable auto-retweet after posting. X only, ignored on Bluesky and LinkedIn. The post will be retweeted automatically after the specified offset.'),
       auto_retweet_offset_minutes: z.number().int().optional().describe('Minutes to wait before auto-retweeting (e.g. 60, 120, 240, 480, 1440). Defaults to 60.'),
     },
     { destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    async ({ text, category, scheduled_date, publish_now, media_urls, x_account_id, auto_retweet, auto_retweet_offset_minutes }) => {
+    async ({ text, category, scheduled_date, publish_now, media_urls, x_account_id, platforms, auto_retweet, auto_retweet_offset_minutes }) => {
       try {
         const result = await client.createPost({
           text,
@@ -26,18 +60,22 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
           publish_now,
           media_urls,
           x_account_id,
+          platforms,
           auto_retweet_enabled: auto_retweet,
           auto_retweet_offset_minutes: auto_retweet ? (auto_retweet_offset_minutes || 60) : undefined,
         });
         const post = result.posts[0];
+        const targets = targetLabel(post, platforms);
         let statusLine = post.status === 'posted'
-          ? `Published to X`
+          ? `Published${targets ? ` to ${targets}` : ''}`
           : post.status === 'scheduled'
-            ? `Scheduled for ${post.scheduled_date}`
-            : 'Saved as draft';
-        let lines = `Tweet created successfully.\n\nStatus: ${statusLine}\nID: ${post.id}\nText: ${post.text}\nCategory: ${post.category}`;
+            ? `Scheduled for ${post.scheduled_date}${targets ? ` on ${targets}` : ''}`
+            : `Saved as draft${targets ? ` for ${targets}` : ''}`;
+        let lines = `Post created successfully.\n\nStatus: ${statusLine}\nID: ${post.id}\nText: ${post.text}\nCategory: ${post.category}`;
+        if (!targets) lines += `\nNetworks: not pinned, so this follows the auto cross-post setting at publish time. Check it with opentweet_list_platforms.`;
         if (post.url) lines += `\nURL: ${post.url}`;
         if (post.x_post_id) lines += `\nX Post ID: ${post.x_post_id}`;
+        lines += formatResults(post.results);
         return {
           content: [{
             type: 'text' as const,
@@ -55,18 +93,22 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
 
   server.tool(
     'opentweet_create_thread',
-    'Create a Twitter/X thread (multiple connected tweets posted as a chain).',
+    'Create a thread (multiple connected posts published as a chain). ' +
+    'Use the platforms parameter to post the same thread to X, Bluesky and LinkedIn in one call. ' +
+    'LinkedIn has no threads, so it gets the whole thread as one post. ' +
+    'Omitting platforms leaves the targeting to the account auto cross-post setting rather than pinning the thread to X.',
     {
-      tweets: z.array(z.string().max(25000)).min(2).max(25).describe('Array of tweet texts in order (max 280 chars per tweet for free X accounts, up to 25,000 for Premium+)'),
+      tweets: z.array(z.string().max(25000)).min(2).max(25).describe('Array of post texts in order (max 280 chars each for free X accounts, up to 25,000 for Premium+; Bluesky caps at 300 characters per post; on LinkedIn the parts are joined into one post of up to 3,000 characters)'),
       category: z.string().optional().describe('Category/topic tag'),
       scheduled_date: z.string().optional().describe('ISO 8601 date-time to schedule. Omit to save as draft.'),
       publish_now: z.boolean().optional().describe('Set to true to publish immediately'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users). Omit to use primary account.'),
-      auto_retweet: z.boolean().optional().describe('Enable auto-retweet after posting'),
+      platforms: platformsSchema,
+      auto_retweet: z.boolean().optional().describe('Enable auto-retweet after posting. X only, ignored on Bluesky and LinkedIn.'),
       auto_retweet_offset_minutes: z.number().int().optional().describe('Minutes to wait before auto-retweeting (e.g. 60, 120, 240). Defaults to 60.'),
     },
     { destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    async ({ tweets, category, scheduled_date, publish_now, x_account_id, auto_retweet, auto_retweet_offset_minutes }) => {
+    async ({ tweets, category, scheduled_date, publish_now, x_account_id, platforms, auto_retweet, auto_retweet_offset_minutes }) => {
       try {
         const result = await client.createPost({
           text: tweets[0],
@@ -76,17 +118,21 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
           scheduled_date,
           publish_now,
           x_account_id,
+          platforms,
           auto_retweet_enabled: auto_retweet,
           auto_retweet_offset_minutes: auto_retweet ? (auto_retweet_offset_minutes || 60) : undefined,
         });
         const post = result.posts[0];
+        const targets = targetLabel(post, platforms);
         let statusLine = post.status === 'posted'
-          ? 'Published to X'
+          ? `Published${targets ? ` to ${targets}` : ''}`
           : post.status === 'scheduled'
-            ? `Scheduled for ${post.scheduled_date}`
-            : 'Saved as draft';
-        let lines = `Thread created (${tweets.length} tweets).\n\nStatus: ${statusLine}\nID: ${post.id}\nFirst tweet: ${tweets[0]}`;
+            ? `Scheduled for ${post.scheduled_date}${targets ? ` on ${targets}` : ''}`
+            : `Saved as draft${targets ? ` for ${targets}` : ''}`;
+        let lines = `Thread created (${tweets.length} posts).\n\nStatus: ${statusLine}\nID: ${post.id}\nFirst post: ${tweets[0]}`;
+        if (!targets) lines += `\nNetworks: not pinned, so this follows the auto cross-post setting at publish time. Check it with opentweet_list_platforms.`;
         if (post.url) lines += `\nURL: ${post.url}`;
+        lines += formatResults(post.results);
         return {
           content: [{
             type: 'text' as const,
@@ -180,7 +226,13 @@ export function registerPostTools(server: McpServer, client: OpenTweetClient) {
         }
         if (post.url) text += `\nURL: ${post.url}`;
         if (post.x_post_id) text += `\nX Post ID: ${post.x_post_id}`;
+        if (post.metrics) {
+          const m = post.metrics;
+          text += `\nMetrics: ${m.likes} likes · ${m.retweets} reposts · ${m.replies} replies · ${m.bookmarks} bookmarks · ${m.impressions} impressions`;
+        }
         if (post.media_urls?.length) text += `\nMedia: ${post.media_urls.join(', ')}`;
+        if (post.platforms?.length) text += `\nPlatforms: ${post.platforms.map((pl) => PLATFORM_LABELS[pl] ?? pl).join(', ')}`;
+        text += formatResults(post.results);
 
         return { content: [{ type: 'text' as const, text }] };
       } catch (error) {

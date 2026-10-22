@@ -17,7 +17,7 @@ const MIME_MAP: Record<string, string> = {
 export function registerMediaTools(server: McpServer, client: OpenTweetClient) {
   server.tool(
     'opentweet_upload_media',
-    'Upload an image or video file to use in tweets. Returns a URL that can be passed to create_tweet or update_tweet in the media_urls field. Supported formats: JPG, PNG, GIF, WebP (max 5MB), MP4, MOV (max 20MB).',
+    'Upload an image or video file to use in tweets. Returns a URL that can be passed to create_tweet or update_tweet in the media_urls field. Supported formats: JPG, PNG, WebP (max 20MB, images over 5MB are compressed to fit X), GIF (max 5MB), MP4, MOV (max 20MB).',
     {
       file_path: z.string().describe('Absolute path to the image or video file on disk'),
     },

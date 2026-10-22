@@ -8,7 +8,14 @@ import type {
   XAccountInfo,
   GeneratedImage,
   VideoJob,
+  PlatformId,
+  PostResult,
+  RawPlatformsStatus,
+  CsvScheduleOption,
+  CsvImportResult,
 } from './types.js';
+
+export type { CsvImportResult } from './types.js';
 
 export class OpenTweetClient {
   private apiKey: string;
@@ -87,6 +94,7 @@ export class OpenTweetClient {
     share_with_followers?: boolean;
     publish_now?: boolean;
     x_account_id?: string;
+    platforms?: PlatformId[];
     auto_retweet_enabled?: boolean;
     auto_retweet_offset_minutes?: number;
   }): Promise<{ success: boolean; count: number; posts: Post[]; message?: string }> {
@@ -100,6 +108,7 @@ export class OpenTweetClient {
     is_thread?: boolean;
     thread_tweets?: string[];
     media_urls?: string[];
+    platforms?: PlatformId[];
   }>): Promise<{ success: boolean; count: number; posts: Post[] }> {
     return this.request('POST', '/posts', { posts } as unknown as Record<string, unknown>);
   }
@@ -144,6 +153,8 @@ export class OpenTweetClient {
     url: string;
     posted_date: string;
     message: string;
+    platforms?: PlatformId[];
+    results?: PostResult[];
   }> {
     return this.request('POST', `/posts/${id}/publish`);
   }
@@ -166,6 +177,22 @@ export class OpenTweetClient {
     return this.request('POST', '/posts/batch-schedule', body);
   }
 
+  async importCsv(input: {
+    csv: string;
+    prompt: string;
+    schedule?: CsvScheduleOption;
+    timezone?: string;
+    group_name?: string;
+    x_account_id?: string;
+  }): Promise<CsvImportResult> {
+    const body: Record<string, unknown> = { csv: input.csv, prompt: input.prompt };
+    if (input.schedule) body.schedule = input.schedule;
+    if (input.timezone) body.timezone = input.timezone;
+    if (input.group_name) body.group_name = input.group_name;
+    if (input.x_account_id) body.x_account_id = input.x_account_id;
+    return this.request('POST', '/posts/import-csv', body);
+  }
+
   // Account
   async getAccountStatus(): Promise<AccountStatus> {
     return this.request<AccountStatus>('GET', '/me');
@@ -173,6 +200,10 @@ export class OpenTweetClient {
 
   async listAccounts(): Promise<{ accounts: XAccountInfo[] }> {
     return this.request<{ accounts: XAccountInfo[] }>('GET', '/accounts');
+  }
+
+  async getCrossPosting(): Promise<RawPlatformsStatus> {
+    return this.request<RawPlatformsStatus>('GET', '/cross-posting');
   }
 
   // Analytics
@@ -214,10 +245,16 @@ export class OpenTweetClient {
     days?: number;
     limit?: number;
     min_impressions?: number;
+    min_likes?: number;
+    since?: string;
+    until?: string;
     x_account_id?: string;
   } = {}): Promise<Record<string, unknown>> {
     const searchParams = new URLSearchParams();
     if (params.sort) searchParams.set('sort', params.sort);
+    if (params.min_likes !== undefined) searchParams.set('min_likes', String(params.min_likes));
+    if (params.since) searchParams.set('since', params.since);
+    if (params.until) searchParams.set('until', params.until);
     if (params.days !== undefined) searchParams.set('days', String(params.days));
     if (params.limit !== undefined) searchParams.set('limit', String(params.limit));
     if (params.min_impressions !== undefined) searchParams.set('min_impressions', String(params.min_impressions));
@@ -312,6 +349,55 @@ export class OpenTweetClient {
     return this.request<Record<string, unknown>>('GET', `/evergreen/history${qs ? `?${qs}` : ''}`);
   }
 
+  // Articles (long-form X posts)
+  async listArticles(params: {
+    status?: string;
+    page?: number;
+    limit?: number;
+    x_account_id?: string;
+  } = {}): Promise<Record<string, unknown>> {
+    const searchParams = new URLSearchParams();
+    if (params.status) searchParams.set('status', params.status);
+    if (params.page) searchParams.set('page', String(params.page));
+    if (params.limit) searchParams.set('limit', String(params.limit));
+    if (params.x_account_id) searchParams.set('x_account_id', params.x_account_id);
+    const qs = searchParams.toString();
+    return this.request<Record<string, unknown>>('GET', `/articles${qs ? `?${qs}` : ''}`);
+  }
+
+  async getArticle(id: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('GET', `/articles/${id}`);
+  }
+
+  async createArticle(data: {
+    title: string;
+    content_markdown: string;
+    cover_image_url?: string;
+    scheduled_date?: string;
+    publish_now?: boolean;
+    x_account_id?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('POST', '/articles', data as unknown as Record<string, unknown>);
+  }
+
+  async updateArticle(id: string, data: {
+    title?: string;
+    content_markdown?: string;
+    cover_image_url?: string;
+    scheduled_date?: string | null;
+    x_account_id?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('PUT', `/articles/${id}`, data as unknown as Record<string, unknown>);
+  }
+
+  async deleteArticle(id: string): Promise<{ success: boolean }> {
+    return this.request('DELETE', `/articles/${id}`);
+  }
+
+  async publishArticle(id: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('POST', `/articles/${id}/publish`);
+  }
+
   // Inspiration
   async searchInspiration(queryString: string): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>('GET', `/inspiration/search?${queryString}`);
@@ -326,6 +412,70 @@ export class OpenTweetClient {
     x_account_id?: string;
   }): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>('POST', '/inspiration/repurpose', data as unknown as Record<string, unknown>);
+  }
+
+  // DM Campaigns (Advanced + Agency plans)
+  async listDmCampaigns(): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('GET', '/dm-campaigns');
+  }
+
+  async createDmCampaign(data: {
+    name: string;
+    x_account_id: string;
+    sources: Array<{ type: string; value: string; max_candidates?: number }>;
+    icp_prompt: string;
+    message_brief: {
+      offer: string;
+      tone?: string;
+      cta?: string;
+      follow_up_enabled?: boolean;
+      follow_up_after_days?: number;
+    };
+    limits?: {
+      dms_per_day?: number;
+      active_hours_start?: number;
+      active_hours_end?: number;
+      timezone?: string;
+    };
+    rules_filter?: {
+      followers_min?: number;
+      followers_max?: number;
+      bio_include?: string[];
+      bio_exclude?: string[];
+      languages?: string[];
+      active_within_days?: number;
+    };
+    score_threshold?: number;
+    accepted_policy_at?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('POST', '/dm-campaigns', data as unknown as Record<string, unknown>);
+  }
+
+  async getDmCampaign(id: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('GET', `/dm-campaigns/${id}`);
+  }
+
+  async discoverDmCampaign(id: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('POST', `/dm-campaigns/${id}/discover`);
+  }
+
+  async listDmLeads(id: string, params: { state?: string; page?: number } = {}): Promise<Record<string, unknown>> {
+    const searchParams = new URLSearchParams();
+    if (params.state) searchParams.set('state', params.state);
+    if (params.page) searchParams.set('page', String(params.page));
+    const qs = searchParams.toString();
+    return this.request<Record<string, unknown>>('GET', `/dm-campaigns/${id}/leads${qs ? `?${qs}` : ''}`);
+  }
+
+  async updateDmLead(id: string, leadId: string, data: {
+    action: 'approve' | 'skip' | 'edit';
+    final_message?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('PATCH', `/dm-campaigns/${id}/leads/${leadId}`, data as unknown as Record<string, unknown>);
+  }
+
+  async getDmInbox(id: string): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('GET', `/dm-campaigns/${id}/inbox`);
   }
 
   // Generate

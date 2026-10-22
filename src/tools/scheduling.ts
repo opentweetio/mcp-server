@@ -1,11 +1,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OpenTweetClient } from '../api-client.js';
+import { formatResults } from './platform-format.js';
 
 export function registerSchedulingTools(server: McpServer, client: OpenTweetClient) {
   server.tool(
     'opentweet_publish_tweet',
-    'Publish an existing draft or scheduled tweet immediately to X/Twitter. Requires an active subscription and X account connection.',
+    'Publish an existing draft or scheduled tweet immediately. Requires an active subscription and a connected account. ' +
+    'The post goes to the networks it was created with, or to whatever the account auto cross-post setting resolves to when it was created without any. ' +
+    'The per-network outcome comes back in the response.',
     {
       id: z.string().describe('The tweet/post ID to publish now'),
     },
@@ -13,11 +16,12 @@ export function registerSchedulingTools(server: McpServer, client: OpenTweetClie
     async ({ id }) => {
       try {
         const result = await client.publishPost(id);
+        let text = `Tweet published.\n\nID: ${result.id}\nStatus: ${result.status}\nText: ${result.text}`;
+        if (result.x_post_id) text += `\nX Post ID: ${result.x_post_id}`;
+        if (result.url) text += `\nURL: ${result.url}`;
+        text += formatResults(result.results);
         return {
-          content: [{
-            type: 'text' as const,
-            text: `Tweet published to X!\n\nID: ${result.id}\nStatus: ${result.status}\nText: ${result.text}\nX Post ID: ${result.x_post_id}\nURL: ${result.url}`,
-          }],
+          content: [{ type: 'text' as const, text }],
         };
       } catch (error) {
         return {

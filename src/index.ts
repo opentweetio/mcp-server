@@ -9,11 +9,14 @@ import { registerAnalyticsTools } from './tools/analytics.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerMediaTools } from './tools/media.js';
 import { registerEvergreenTools } from './tools/evergreen.js';
+import { registerArticleTools } from './tools/articles.js';
 import { registerInspirationTools } from './tools/inspiration.js';
 import { registerBestTimeTools } from './tools/best-time.js';
 import { registerTopPostsTools } from './tools/top-posts.js';
 import { registerContentGapTools } from './tools/content-gap.js';
 import { registerProfileAnalyticsTools } from './tools/profile-analytics.js';
+import { registerDmCampaignTools } from './tools/dm-campaigns.js';
+import { registerCsvImportTools } from './tools/csv-import.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 import { runInstaller } from './installer.js';
@@ -62,7 +65,7 @@ const client = new OpenTweetClient({
 
 const server = new McpServer({
   name: 'opentweet',
-  version: '1.0.0',
+  version: '1.7.0',
 });
 
 // Register all tools
@@ -72,11 +75,14 @@ registerAnalyticsTools(server, client);
 registerAccountTools(server, client);
 registerMediaTools(server, client);
 registerEvergreenTools(server, client);
+registerArticleTools(server, client);
 registerInspirationTools(server, client);
 registerBestTimeTools(server, client);
 registerTopPostsTools(server, client);
 registerContentGapTools(server, client);
 registerProfileAnalyticsTools(server, client);
+registerDmCampaignTools(server, client);
+registerCsvImportTools(server, client, { localFiles: true });
 
 // Register resources
 registerResources(server, client);

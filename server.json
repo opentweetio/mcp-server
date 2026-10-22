@@ -1,12 +1,12 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.opentweet/mcp",
-  "description": "Post, schedule, and thread on X (Twitter) from any AI assistant. 30 tools: scheduling, evergreen queue, analytics, media. No X developer account needed.",
+  "description": "Schedule and publish posts and threads on X, Bluesky and LinkedIn from any AI assistant. 44 tools.",
   "repository": {
     "url": "https://github.com/opentweetio/mcp-server",
     "source": "github"
   },
-  "version": "1.2.0",
+  "version": "1.7.0",
   "websiteUrl": "https://opentweet.io/twitter-mcp-server",
   "remotes": [
     {
@@ -26,7 +26,7 @@
     {
       "registryType": "npm",
       "identifier": "@opentweet/mcp-server",
-      "version": "1.2.0",
+      "version": "1.7.0",
       "transport": {
         "type": "stdio"
       },

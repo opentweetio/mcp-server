@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "opentweet",
   "display_name": "OpenTweet",
-  "version": "1.2.0",
-  "description": "Schedule, post, and analyze tweets and threads on X from any AI assistant \u2014 no Twitter API key required.",
-  "long_description": "OpenTweet MCP server. Create and schedule tweets, build multi-tweet threads, publish directly to X, track your posting analytics and streaks, manage your evergreen content queue, and upload media \u2014 all from Claude, Cursor, or any MCP client. No Twitter/X developer account or API key required. Needs an OpenTweet account and API key from https://opentweet.io/developer",
+  "version": "1.7.0",
+  "description": "Schedule, post, and analyze posts and threads on X, Bluesky and LinkedIn from any AI assistant. No Twitter API key required.",
+  "long_description": "OpenTweet MCP server. Create and schedule posts, build multi-post threads, cross-post the same content to X, Bluesky and LinkedIn in one call, publish long-form X Articles, track your posting analytics and streaks, manage your evergreen content queue, and upload media, all from Claude, Cursor, or any MCP client. No Twitter/X developer account or API key required. Needs an OpenTweet account and API key from https://opentweet.io/developer",
   "author": {
     "name": "OpenTweet",
     "email": "hello@opentweet.io",
@@ -55,11 +55,11 @@
   "tools": [
     {
       "name": "opentweet_create_tweet",
-      "description": "Create a tweet (draft, scheduled, or publish now)"
+      "description": "Create a post on X, Bluesky, LinkedIn, or any mix (draft, scheduled, or publish now). Omitting platforms follows the auto cross-post setting."
     },
     {
       "name": "opentweet_create_thread",
-      "description": "Create a multi-tweet thread (2-25 tweets)"
+      "description": "Create a multi-post thread (2-25 posts) on X, Bluesky, LinkedIn, or any mix. LinkedIn gets the thread as one post. Omitting platforms follows the auto cross-post setting."
     },
     {
       "name": "opentweet_list_tweets",
@@ -79,11 +79,15 @@
     },
     {
       "name": "opentweet_publish_tweet",
-      "description": "Publish a draft or scheduled tweet immediately to X"
+      "description": "Publish a draft or scheduled post immediately, with a per-network result"
     },
     {
       "name": "opentweet_batch_schedule",
       "description": "Schedule up to 50 tweets at once"
+    },
+    {
+      "name": "opentweet_import_csv",
+      "description": "Turn a CSV into posts with AI, scheduled at each row's date and time or saved as drafts"
     },
     {
       "name": "opentweet_get_analytics",
@@ -96,6 +100,10 @@
     {
       "name": "opentweet_list_accounts",
       "description": "List your connected X/Twitter accounts. Use the returned account IDs with the x_account_id parameter in other tools to post to or target a specific account."
+    },
+    {
+      "name": "opentweet_list_platforms",
+      "description": "Show cross-posting state: where an unspecified post goes, the auto cross-post setting, and which networks can publish right now"
     },
     {
       "name": "opentweet_upload_media",
@@ -172,6 +180,54 @@
     {
       "name": "opentweet_get_evergreen_history",
       "description": "View evergreen publishing history"
+    },
+    {
+      "name": "opentweet_list_articles",
+      "description": "List your long-form X Articles with status filters and pagination"
+    },
+    {
+      "name": "opentweet_get_article",
+      "description": "Get a long-form X Article including its markdown body"
+    },
+    {
+      "name": "opentweet_create_article",
+      "description": "Create a long-form X Article from markdown, as a draft or scheduled"
+    },
+    {
+      "name": "opentweet_update_article",
+      "description": "Edit an Article's title, markdown body, cover image, or schedule"
+    },
+    {
+      "name": "opentweet_delete_article",
+      "description": "Delete a long-form X Article"
+    },
+    {
+      "name": "opentweet_publish_article",
+      "description": "Publish a draft or scheduled Article to X immediately"
+    },
+    {
+      "name": "dm_campaign_create",
+      "description": "Create an AI DM outreach campaign (finds and qualifies leads, drafts messages; human approves before sending). Advanced/Agency only."
+    },
+    {
+      "name": "dm_campaign_list",
+      "description": "List your DM outreach campaigns with their funnel stats"
+    },
+    {
+      "name": "dm_campaign_report",
+      "description": "Get a campaign's status, funnel, and reply rate"
+    },
+    {
+      "name": "dm_leads_list",
+      "description": "List a campaign's leads by state (qualified, approved, sent, replied)"
+    },
+    {
+      "name": "dm_lead_approve",
+      "description": "Approve a qualified lead's drafted DM for drip sending (human-in-the-loop)"
+    },
+    {
+      "name": "dm_inbox_list",
+      "description": "Read DM campaign reply conversations with their AI reply tags"
     }
   ],
   "prompts": [
@@ -199,11 +255,14 @@
   "keywords": [
     "twitter",
     "x",
+    "bluesky",
+    "linkedin",
     "tweet",
     "scheduling",
     "social media",
     "content",
     "analytics",
-    "evergreen"
+    "evergreen",
+    "cross-posting"
   ]
 }

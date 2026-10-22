@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@opentweet/mcp-server)](https://www.npmjs.com/package/@opentweet/mcp-server)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Post, schedule, and thread on X (Twitter) from Claude, Cursor, ChatGPT, Windsurf, or any MCP client. 30 tools covering tweets, threads, scheduling, an evergreen queue, analytics, AI media generation, and multi-account management.
+Post, schedule, and thread on X (Twitter), Bluesky and LinkedIn from Claude, Cursor, ChatGPT, Windsurf, or any MCP client. 44 tools covering posts, threads, cross-posting, scheduling, CSV import, long-form Articles, an evergreen queue, analytics, AI media generation, DM campaigns, and multi-account management.
 
 No X developer account, no OAuth app setup, no pay-per-call API billing. OpenTweet owns the X connection; your agent gets simple tools.
 
@@ -49,6 +49,15 @@ Get your API key (prefix `ot_`) at [opentweet.io/developer](https://opentweet.io
 
 Download the `.mcpb` extension from [opentweet.io/claude-desktop](https://opentweet.io/claude-desktop) and double-click it. Your API key is stored in the OS keychain.
 
+To build a bundle from this repo:
+
+```bash
+cd mcp-server
+npm run build:mcpb
+```
+
+That compiles TypeScript, installs production dependencies only, and writes `opentweet-<package.json version>.mcpb`. Bump the version in both `package.json` and `manifest.json` before building, otherwise the output overwrites the bundle already in the repo. The tool list in `manifest.json` is what Claude Desktop shows before install, so keep it in step with the tools the server registers.
+
 ### Local via npm
 
 ```bash
@@ -74,10 +83,14 @@ Config file locations:
 - **Cursor:** `~/.cursor/mcp.json`
 - **Windsurf:** `~/.codeium/windsurf/mcp_config.json`
 
-## The 30 tools
+## The 44 tools
 
 **Tweets and threads**
-`create_tweet`, `create_thread`, `list_tweets`, `get_tweet`, `update_tweet`, `delete_tweet`, `publish_tweet`, `schedule_tweet`, `batch_schedule` (up to 50 at once), `repurpose_tweet`
+`create_tweet`, `create_thread`, `list_tweets`, `get_tweet`, `update_tweet`, `delete_tweet`, `publish_tweet`, `schedule_tweet`, `batch_schedule` (up to 50 at once), `import_csv` (AI writes a post per row, scheduled from the row's date and time), `repurpose_tweet`
+
+`create_tweet` and `create_thread` take an optional `platforms` array. Pass `["x", "bluesky", "linkedin"]` to publish the same content to all three networks in one call, or `["linkedin"]` to post to LinkedIn only. LinkedIn posts go to the connected personal profile, and a thread goes to LinkedIn as one post. An explicit list is always honoured exactly.
+
+Leaving `platforms` out is not the same as pinning the post to X. An unspecified post follows the account's auto cross-post setting: when that is on, it goes to every connected network. Call `list_platforms` first if you need to know where an unspecified post will land. It separates what an unspecified post is attempted on from the subset that will actually land, and separates `connected` from `usable`, so a network whose authorisation expired shows as needing a reconnect instead of looking healthy. Either way the response carries a per-network result so you can see what published, failed, or was skipped.
 
 **Media and AI generation**
 `upload_media`, `generate_image`, `generate_video`
@@ -85,11 +98,17 @@ Config file locations:
 **Analytics and insights**
 `get_analytics`, `get_top_posts`, `get_profile_growth`, `get_best_times`, `analyze_best_times`, `get_content_gaps`, `search_inspiration`
 
-**Account**
-`get_account`, `list_accounts` (multi-account: pass `x_account_id` to any tool)
+**Account and cross-posting**
+`get_account`, `list_accounts` (multi-account: pass `x_account_id` to any tool), `list_platforms` (what an unspecified post targets, the auto cross-post setting, and which networks can publish right now)
 
 **Evergreen queue**
 `get_evergreen_settings`, `update_evergreen_settings`, `list_evergreen_posts`, `get_evergreen_post`, `add_to_evergreen`, `update_evergreen_post`, `remove_from_evergreen`, `get_evergreen_history`
+
+**Articles (long-form X posts)**
+`create_article`, `get_article`, `list_articles`, `update_article`, `delete_article`, `publish_article`
+
+**DM campaigns** (Advanced and Agency plans)
+`dm_campaign_create`, `dm_campaign_list`, `dm_campaign_report`, `dm_leads_list`, `dm_lead_approve`, `dm_inbox_list`
 
 Plus MCP resources (account status, scheduled queue) and built-in prompts.
 
@@ -102,7 +121,7 @@ Plus MCP resources (account status, scheduled queue) and built-in prompts.
 
 ## How it compares
 
-X's official MCP server (XMCP) exposes the raw X API and can post, but it requires an X developer account, OAuth app credentials, and pay-per-use API billing, and it has no scheduling. OpenTweet is the managed publishing layer: flat pricing from $11.99/month, scheduling, threads, evergreen recycling, and analytics included. Full comparison: [opentweet.io/mcp/post-to-x](https://opentweet.io/mcp/post-to-x).
+X's official MCP server (XMCP) exposes the raw X API and can post, but it requires an X developer account, OAuth app credentials, and pay-per-use API billing, and it has no scheduling. OpenTweet is the managed publishing layer: flat pricing from $19.99/month, scheduling, threads, evergreen recycling, and analytics included. Full comparison: [opentweet.io/mcp/post-to-x](https://opentweet.io/mcp/post-to-x).
 
 ## Links
 
