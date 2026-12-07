@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@opentweet/mcp-server)](https://www.npmjs.com/package/@opentweet/mcp-server)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![opentweetio/mcp-server MCP server](https://glama.ai/mcp/servers/opentweetio/mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/opentweetio/mcp-server)
 
 Post, schedule, and thread on X (Twitter), Bluesky and LinkedIn from Claude, Cursor, ChatGPT, Windsurf, or any MCP client. 56 tools covering posts, threads, cross-posting, scheduling, CSV and PDF import, long-form Articles, an evergreen queue, analytics, AI media generation, DM campaigns, team workspaces, and multi-account management.
 
@@ -45,6 +46,10 @@ Then run `/mcp`, pick **opentweet**, and sign in.
 **Clients without OAuth** can send an API key instead: add `"headers": { "Authorization": "Bearer ot_your_api_key" }`. Get a key (prefix `ot_`) at [opentweet.io/developer](https://opentweet.io/developer).
 
 Connect your X, LinkedIn, or Bluesky accounts once in the OpenTweet dashboard; the connection covers everything else.
+
+## Try it on Glama
+
+OpenTweet is listed on [Glama](https://glama.ai/mcp/servers/opentweetio/mcp-server). There you can browse the tools, check the quality score, and test the server online with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
 
 ## Other install options
 
