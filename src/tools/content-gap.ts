@@ -23,7 +23,7 @@ export function registerContentGapTools(server: McpServer, client: OpenTweetClie
     {
       x_account_id: z.string().optional().describe('Filter by X account ID (multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ x_account_id }) => {
       try {
         const data = (await client.getContentGap(x_account_id)) as unknown as ContentGapResponse;

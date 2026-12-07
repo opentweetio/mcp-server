@@ -22,7 +22,7 @@ export function registerProfileAnalyticsTools(server: McpServer, client: OpenTwe
       days: z.number().int().min(7).max(365).optional().describe('Days of history (default 90)'),
       x_account_id: z.string().optional().describe('Filter by X account ID (multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ days, x_account_id }) => {
       try {
         const data = (await client.getProfileGrowth({ days, x_account_id })) as unknown as GrowthResponse;

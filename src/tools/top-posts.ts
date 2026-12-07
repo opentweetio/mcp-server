@@ -37,7 +37,7 @@ export function registerTopPostsTools(server: McpServer, client: OpenTweetClient
       min_impressions: z.number().int().min(0).optional().describe('Filter out posts below this impression count'),
       x_account_id: z.string().optional().describe('Filter by X account ID (multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ sort, days, limit, min_impressions, min_likes, since, until, x_account_id }) => {
       try {
         const data = (await client.getTopPosts({

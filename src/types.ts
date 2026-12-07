@@ -60,6 +60,17 @@ export interface Post {
   auto_retweet_done?: boolean;
   auto_retweet_date?: string | null;
   auto_retweet_failed?: boolean;
+  auto_unretweet_after_minutes?: number | null;
+  auto_unretweet_scheduled_at?: string | null;
+  auto_unretweet_done?: boolean;
+  auto_unretweet_date?: string | null;
+  auto_unretweet_failed?: boolean;
+  // Team workspaces: set on posts a contributor created (null otherwise).
+  submission_state?: 'draft' | 'submitted' | 'rejected' | 'approved' | null;
+  preferred_at?: string | null;
+  review_note?: string | null;
+  created_by?: string | null;
+  reviewed_by?: string | null;
   created_at: string;
   updated_at?: string;
 }
@@ -282,6 +293,9 @@ export interface CsvImportResult {
   failed_rows: number[];
   char_limit: number;
   usage: { ai_generations_used: number; ai_generations_remaining: number; daily_limit: number };
+  link_warning?: LinkWarning;
+  /** Trial: link posts kept as drafts instead of being scheduled. */
+  trial_links_locked?: { code: 'trial_links_locked'; message: string; activate_url: string; rows: number[]; post_ids: string[] };
   schedule?: {
     date_column: string;
     time_column: string | null;
@@ -293,4 +307,123 @@ export interface CsvImportResult {
     no_time_rows: number[];
     empty_rows: number[];
   };
+}
+
+/** Returned on scheduling responses when scheduled link posts are past the link allowance. */
+export interface LinkWarning {
+  code: 'link_limit_will_be_exceeded';
+  message: string;
+  affected_post_ids: string[];
+  action: LinkLimitRule;
+  uncovered_total: number;
+  credits_needed: number | null;
+  buy_credits_url: string;
+  rule_settings_url: string;
+}
+
+/** What happens to a due link post when no link posts are left. */
+export type LinkLimitRule = 'remove_links' | 'skip' | 'reschedule';
+
+export interface LinkForecast {
+  link_limit_rule: LinkLimitRule;
+  allowance: {
+    plan_type: string;
+    daily_limit: number;
+    used_today: number;
+    credits_remaining: number;
+    trial: { limit: number; used: number; ends_at: string | null } | null;
+    resets_at: string | null;
+    /** $39 Advanced / $89 Agency: the billing month's link pool. null on daily plans. */
+    monthly?: { limit: number; used: number } | null;
+  };
+  scheduled_link_posts: number;
+  covered: number;
+  uncovered: number;
+  uncovered_posts: Array<{ id: string; scheduled_date: string; url_count: number; reason: string }>;
+  first_uncovered_at: string | null;
+  credits_needed: number | null;
+  waiting_for_link_posts: number;
+  message: string | null;
+  buy_credits_url: string;
+  rule_settings_url: string;
+}
+
+// Team workspaces (Agency). A key created by a team member acts as that member.
+export type TeamRole = 'owner' | 'admin' | 'editor' | 'contributor';
+
+export interface TeamAccess {
+  all: boolean;
+  xAccountIds: string[];
+  blueskyAccountIds: string[];
+  linkedInAccountIds: string[];
+}
+
+export interface TeamInfo {
+  actor: { userId: string; email: string | null; name: string; avatarUrl: string | null };
+  workspace: { ownerId: string; name: string; avatarUrl: string | null; isOwn: boolean };
+  role: TeamRole;
+  access: TeamAccess;
+  capabilities: Record<string, boolean>;
+  teamsAvailable: boolean;
+  pendingReviews: number;
+  accounts: {
+    x: Array<{ id: string; handle: string; name: string | null; is_primary: boolean }>;
+    bluesky: Array<{ id: string; handle: string; name: string | null }>;
+    linkedin: Array<{ id: string; name: string }>;
+  };
+}
+
+export interface TeamMember {
+  id: string;
+  memberId: string | null;
+  email: string;
+  name: string | null;
+  role: Exclude<TeamRole, 'owner'>;
+  access: TeamAccess;
+  status: 'invited' | 'active';
+  expired: boolean;
+  inviteExpiresAt: string | null;
+  suspended: boolean;
+  suspendedReason: 'seat' | 'plan' | null;
+  invitedAt: string;
+  acceptedAt: string | null;
+  lastActiveAt: string | null;
+}
+
+export interface TeamSeats {
+  included: number;
+  paid: number;
+  used: number;
+  required: number;
+  pricePerSeatUsd: number;
+  interval: 'monthly' | 'annual';
+  outOfSync: boolean;
+  blockedReason: 'trialing' | 'canceling' | 'plan_inactive' | null;
+}
+
+export interface TeamMembersResponse {
+  owner: { userId: string; name: string; email: string | null };
+  members: TeamMember[];
+  seats: TeamSeats;
+}
+
+export interface ReviewPost {
+  id: string;
+  post_text: string;
+  platforms?: PlatformId[];
+  xAccountId?: string | null;
+  is_thread?: boolean;
+  thread_tweets?: string[];
+  submissionState: 'draft' | 'submitted' | 'rejected' | 'approved';
+  submittedAt: string | null;
+  preferredAt: string | null;
+  createdBy: string | null;
+  reviewNote: string | null;
+  scheduled_date: string | null;
+}
+
+export interface ReviewListResponse {
+  posts: ReviewPost[];
+  nextCursor: string | null;
+  counts: { submitted: number };
 }

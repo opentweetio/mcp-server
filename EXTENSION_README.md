@@ -58,6 +58,12 @@ Claude will use `opentweet_list_tweets`, then `opentweet_add_to_evergreen` to ad
 
 Claude will use `opentweet_create_article` with markdown and a scheduled date. Articles need a paid OpenTweet plan and X Premium on the connected account.
 
+### Turn a PDF into an X Article
+
+> "Import ~/Documents/q3-report.pdf as an X Article and show me how it looks"
+
+Claude will use `opentweet_import_pdf_article`. The text is converted word for word, with headings, lists, links and the PDF's images kept, and saved as a draft for you to review before publishing. Up to 50 pages.
+
 ### Batch schedule a week of content
 
 > "Create 7 tweets about React best practices and schedule them for next week, one per day at 10am EST"
@@ -95,6 +101,7 @@ Claude will use `opentweet_import_csv`. Dates like `2027-10-21 18:26` (or separa
 | `opentweet_remove_from_evergreen` | Remove a post from the pool |
 | `opentweet_get_evergreen_history` | View evergreen publishing history |
 | `opentweet_create_article` | Write a long-form X Article from markdown (draft, scheduled, or publish now) |
+| `opentweet_import_pdf_article` | Turn a PDF (file or URL) into a draft Article, keeping its formatting and images |
 | `opentweet_list_articles` | List your Articles, filterable by status |
 | `opentweet_get_article` | Get one Article with its full markdown body |
 | `opentweet_update_article` | Edit or reschedule a draft, scheduled, or failed Article |

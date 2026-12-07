@@ -25,7 +25,7 @@ export function registerAccountTools(server: McpServer, client: OpenTweetClient)
     'opentweet_get_account',
     'Get your OpenTweet account status including subscription plan, daily posting limits, post counts, and connected X accounts.',
     {},
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async () => {
       try {
         const data = await client.getAccountStatus();
@@ -79,7 +79,7 @@ export function registerAccountTools(server: McpServer, client: OpenTweetClient)
     'opentweet_list_accounts',
     'List your connected X/Twitter accounts. Use the returned account IDs with x_account_id parameter in other tools to target a specific account.',
     {},
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async () => {
       try {
         const data = await client.listAccounts();
@@ -121,7 +121,7 @@ export function registerAccountTools(server: McpServer, client: OpenTweetClient)
     'and where a post that leaves the platforms parameter out would go. Reports both what such a post is attempted on and the subset that will actually land. ' +
     'Call this before posting when you need to know what an unspecified post will target, or when the user asks what they are connected to.',
     {},
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async () => {
       try {
         const data = normalizePlatforms(await client.getCrossPosting());

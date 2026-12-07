@@ -15,7 +15,7 @@ export function registerInspirationTools(server: McpServer, client: OpenTweetCli
       min_likes: z.number().int().min(0).optional().describe('Minimum number of likes (client-side filter)'),
       min_retweets: z.number().int().min(0).optional().describe('Minimum number of retweets (client-side filter)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     async ({ query, max_results, sort_order, lang, has_media, min_likes, min_retweets }) => {
       try {
         const params = new URLSearchParams({ q: query });
@@ -96,7 +96,7 @@ export function registerInspirationTools(server: McpServer, client: OpenTweetCli
       save_as_draft: z.boolean().optional().describe('Save repurposed tweet as a draft (default: true)'),
       x_account_id: z.string().optional().describe('X account ID for multi-account users'),
     },
-    { destructiveHint: true, idempotentHint: false },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     async ({ tweet_text, tweet_author, instructions, tone, save_as_draft, x_account_id }) => {
       try {
         const data = await client.repurposeInspiration({

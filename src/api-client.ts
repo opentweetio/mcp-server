@@ -13,9 +13,32 @@ import type {
   RawPlatformsStatus,
   CsvScheduleOption,
   CsvImportResult,
+  LinkWarning,
+  LinkForecast,
+  LinkLimitRule,
+  TeamAccess,
+  TeamInfo,
+  TeamMember,
+  TeamMembersResponse,
+  ReviewListResponse,
+  ReviewPost,
 } from './types.js';
 
 export type { CsvImportResult } from './types.js';
+
+/** A non-2xx API response. message stays the API's error text; status, code and body ride along. */
+export class OpenTweetApiError extends Error {
+  status: number;
+  code?: string;
+  body: Record<string, unknown>;
+  constructor(message: string, status: number, body: Record<string, unknown>) {
+    super(message);
+    this.name = 'OpenTweetApiError';
+    this.status = status;
+    this.code = typeof body.code === 'string' ? body.code : undefined;
+    this.body = body;
+  }
+}
 
 export class OpenTweetClient {
   private apiKey: string;
@@ -56,7 +79,9 @@ export class OpenTweetClient {
           ? data.details.join('; ')
           : data.details
         : '';
-      throw new Error(details ? `${errorMessage} — ${details}` : errorMessage);
+      // Team denials (403) carry a code an agent can act on: keep it in the message.
+      const withCode = response.status === 403 && data.code ? `${errorMessage} (code: ${data.code})` : errorMessage;
+      throw new OpenTweetApiError(details ? `${withCode} — ${details}` : withCode, response.status, data);
     }
 
     return data as T;
@@ -97,7 +122,22 @@ export class OpenTweetClient {
     platforms?: PlatformId[];
     auto_retweet_enabled?: boolean;
     auto_retweet_offset_minutes?: number;
-  }): Promise<{ success: boolean; count: number; posts: Post[]; message?: string }> {
+    auto_unretweet_after_minutes?: number;
+    // Team contributors: submit the post for approval (else it is saved as a draft).
+    submit?: boolean;
+    preferred_at?: string;
+  }): Promise<{
+    success: boolean;
+    count: number;
+    posts: Post[];
+    message?: string;
+    link_warning?: LinkWarning;
+    // publish_now with the link rule 'reschedule' and no link posts left (HTTP 202)
+    code?: string;
+    post_id?: string;
+    status?: string;
+    scheduled_date?: string | null;
+  }> {
     return this.request('POST', '/posts', data as unknown as Record<string, unknown>);
   }
 
@@ -109,7 +149,7 @@ export class OpenTweetClient {
     thread_tweets?: string[];
     media_urls?: string[];
     platforms?: PlatformId[];
-  }>): Promise<{ success: boolean; count: number; posts: Post[] }> {
+  }>): Promise<{ success: boolean; count: number; posts: Post[]; link_warning?: LinkWarning }> {
     return this.request('POST', '/posts', { posts } as unknown as Record<string, unknown>);
   }
 
@@ -125,8 +165,11 @@ export class OpenTweetClient {
     share_with_followers?: boolean;
     auto_retweet_enabled?: boolean;
     auto_retweet_offset_minutes?: number;
-  }): Promise<Post> {
-    return this.request<Post>('PUT', `/posts/${id}`, data as unknown as Record<string, unknown>);
+    // Team contributors: true submits / resubmits, false withdraws a submission.
+    submit?: boolean;
+    preferred_at?: string | null;
+  }): Promise<Post & { link_warning?: LinkWarning }> {
+    return this.request<Post & { link_warning?: LinkWarning }>('PUT', `/posts/${id}`, data as unknown as Record<string, unknown>);
   }
 
   async deletePost(id: string, deleteFromX: boolean = true): Promise<{ success: boolean; message: string; x_deleted?: boolean; x_delete_error?: string }> {
@@ -140,6 +183,7 @@ export class OpenTweetClient {
     text: string;
     scheduled_date: string;
     message: string;
+    link_warning?: LinkWarning;
   }> {
     return this.request('POST', `/posts/${id}/schedule`, { scheduled_date: scheduledDate });
   }
@@ -155,6 +199,9 @@ export class OpenTweetClient {
     message: string;
     platforms?: PlatformId[];
     results?: PostResult[];
+    // Link rule 'reschedule' with no link posts left (HTTP 202): not published, moved.
+    code?: string;
+    scheduled_date?: string | null;
   }> {
     return this.request('POST', `/posts/${id}/publish`);
   }
@@ -167,6 +214,7 @@ export class OpenTweetClient {
     message: string;
     scheduled: Array<{ id: string; text: string; scheduled_date: string }>;
     errors?: Array<{ post_id: string; error: string }>;
+    link_warning?: LinkWarning;
   }> {
     const body: Record<string, unknown> = {
       schedules,
@@ -191,6 +239,19 @@ export class OpenTweetClient {
     if (input.group_name) body.group_name = input.group_name;
     if (input.x_account_id) body.x_account_id = input.x_account_id;
     return this.request('POST', '/posts/import-csv', body);
+  }
+
+  // Link posts: forecast against the link allowance, and the rule for running out
+  async getLinkForecast(): Promise<LinkForecast> {
+    return this.request<LinkForecast>('GET', '/link-forecast');
+  }
+
+  async getLinkRule(): Promise<{ link_limit_rule: LinkLimitRule; description: string; options: Array<{ id: LinkLimitRule; label: string; description: string }> }> {
+    return this.request('GET', '/settings/link-limit');
+  }
+
+  async setLinkRule(rule: LinkLimitRule): Promise<{ success: boolean; link_limit_rule: LinkLimitRule; description: string }> {
+    return this.request('PUT', '/settings/link-limit', { link_limit_rule: rule });
   }
 
   // Account
@@ -398,6 +459,20 @@ export class OpenTweetClient {
     return this.request<Record<string, unknown>>('POST', `/articles/${id}/publish`);
   }
 
+  /** Starts a PDF import. Returns 202 with the draft; poll getArticle until generating is false. */
+  async importPdfArticle(input:
+    | { pdf_url: string; x_account_id?: string }
+    | { file: Buffer; file_name: string; x_account_id?: string }
+  ): Promise<Record<string, unknown>> {
+    if ('pdf_url' in input) {
+      return this.request<Record<string, unknown>>('POST', '/articles/import-pdf', input as unknown as Record<string, unknown>);
+    }
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(input.file)], { type: 'application/pdf' }), input.file_name);
+    if (input.x_account_id) form.append('x_account_id', input.x_account_id);
+    return this.request<Record<string, unknown>>('POST', '/articles/import-pdf', form as unknown as Record<string, unknown>, true);
+  }
+
   // Inspiration
   async searchInspiration(queryString: string): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>('GET', `/inspiration/search?${queryString}`);
@@ -497,6 +572,24 @@ export class OpenTweetClient {
   }
 
   // Upload
+  /** The OpenTweet API fetches the URL itself (public hosts only) and stores the media. */
+  async uploadMediaFromUrl(sourceUrl: string, fileName?: string): Promise<UploadResponse> {
+    const response = await fetch(`${this.baseUrl}/api/v1/upload`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ url: sourceUrl, ...(fileName && { file_name: fileName }) }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || `Upload failed: ${response.status}`);
+    }
+    return data as UploadResponse;
+  }
+
   async uploadMedia(fileBuffer: Buffer, fileName: string, mimeType: string): Promise<UploadResponse> {
     const formData = new FormData();
     const blob = new Blob([new Uint8Array(fileBuffer)], { type: mimeType });
@@ -516,5 +609,54 @@ export class OpenTweetClient {
       throw new Error(data.error || `Upload failed: ${response.status}`);
     }
     return data as UploadResponse;
+  }
+
+  // Team workspaces (Agency)
+  async getTeamInfo(): Promise<TeamInfo> {
+    return this.request<TeamInfo>('GET', '/team');
+  }
+
+  async updateWorkspace(data: { name?: string | null; logo_url?: string | null }): Promise<{ name: string; customName: string | null; defaultName: string; logoUrl: string | null }> {
+    return this.request('PATCH', '/team', data as unknown as Record<string, unknown>);
+  }
+
+  async listTeamMembers(): Promise<TeamMembersResponse> {
+    return this.request<TeamMembersResponse>('GET', '/team/members');
+  }
+
+  async inviteTeamMember(data: {
+    email: string;
+    role: 'admin' | 'editor' | 'contributor';
+    access: TeamAccess | { all: true };
+    confirm_charge?: boolean;
+  }): Promise<{ member: TeamMember }> {
+    return this.request('POST', '/team/members', data as unknown as Record<string, unknown>);
+  }
+
+  async updateTeamMember(id: string, data: {
+    role?: 'admin' | 'editor' | 'contributor';
+    access?: TeamAccess | { all: true };
+  }): Promise<{ member: TeamMember }> {
+    return this.request('PATCH', `/team/members/${id}`, data as unknown as Record<string, unknown>);
+  }
+
+  async removeTeamMember(id: string): Promise<{ ok: true }> {
+    return this.request('DELETE', `/team/members/${id}`);
+  }
+
+  async listTeamReviews(params: { status?: 'submitted' | 'mine'; cursor?: string } = {}): Promise<ReviewListResponse> {
+    const searchParams = new URLSearchParams();
+    if (params.status) searchParams.set('status', params.status);
+    if (params.cursor) searchParams.set('cursor', params.cursor);
+    const qs = searchParams.toString();
+    return this.request<ReviewListResponse>('GET', `/team/reviews${qs ? `?${qs}` : ''}`);
+  }
+
+  async reviewPost(postId: string, data: {
+    action: 'approve' | 'reject';
+    scheduled_date?: string;
+    note?: string;
+  }): Promise<{ post: ReviewPost; scheduledFor: string | null }> {
+    return this.request('POST', `/team/reviews/${postId}`, data as unknown as Record<string, unknown>);
   }
 }

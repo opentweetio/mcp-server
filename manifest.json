@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "opentweet",
   "display_name": "OpenTweet",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Schedule, post, and analyze posts and threads on X, Bluesky and LinkedIn from any AI assistant. No Twitter API key required.",
   "long_description": "OpenTweet MCP server. Create and schedule posts, build multi-post threads, cross-post the same content to X, Bluesky and LinkedIn in one call, publish long-form X Articles, track your posting analytics and streaks, manage your evergreen content queue, and upload media, all from Claude, Cursor, or any MCP client. No Twitter/X developer account or API key required. Needs an OpenTweet account and API key from https://opentweet.io/developer",
   "author": {
@@ -194,6 +194,10 @@
       "description": "Create a long-form X Article from markdown, as a draft or scheduled"
     },
     {
+      "name": "opentweet_import_pdf_article",
+      "description": "Turn a PDF into a draft X Article, keeping headings, lists, links and images"
+    },
+    {
       "name": "opentweet_update_article",
       "description": "Edit an Article's title, markdown body, cover image, or schedule"
     },
@@ -228,6 +232,38 @@
     {
       "name": "dm_inbox_list",
       "description": "Read DM campaign reply conversations with their AI reply tags"
+    },
+    {
+      "name": "opentweet_team_info",
+      "description": "Show the workspace, role and accounts this connection acts as (team workspaces)"
+    },
+    {
+      "name": "opentweet_list_team_members",
+      "description": "List team members, pending invites and seats (admins and the owner)"
+    },
+    {
+      "name": "opentweet_invite_team_member",
+      "description": "Invite a team member by email with a role and account access; asks before charging a paid seat"
+    },
+    {
+      "name": "opentweet_update_team_member",
+      "description": "Change a team member's role or account access"
+    },
+    {
+      "name": "opentweet_remove_team_member",
+      "description": "Remove a team member or revoke a pending invite"
+    },
+    {
+      "name": "opentweet_list_pending_approvals",
+      "description": "List contributor posts waiting for approval, or your own submissions"
+    },
+    {
+      "name": "opentweet_approve_post",
+      "description": "Approve a contributor's post and schedule it (given time, preferred time, or next open slot)"
+    },
+    {
+      "name": "opentweet_reject_post",
+      "description": "Reject a contributor's post with a note"
     }
   ],
   "prompts": [

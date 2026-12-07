@@ -58,7 +58,8 @@ export function registerCsvImportTools(server: McpServer, client: OpenTweetClien
     'Turn a CSV into posts with AI: each row becomes a post written from the prompt, keeping names, links and hashtags from the row, and image/video links in a row can be attached as media. ' +
     'Without schedule every post is saved as a draft. With schedule, rows with a future date and time are scheduled at it and will publish automatically, so confirm with the user before scheduling. ' +
     'Dates are read from the file, not guessed: one cell like "2027-10-21 18:26", "21/10/2027 6:26 pm", "Oct 21, 2027 18:26" or ISO 8601 with an offset, or a date column plus a time column. Rows dated in the past or without a readable date become drafts. ' +
-    `Files over ${ROWS_PER_REQUEST} rows are sent in parts automatically (500 rows max). Uses 1 AI generation per started block of 25 rows from the daily quota. Requires an active subscription.`,
+    `Files over ${ROWS_PER_REQUEST} rows are sent in parts automatically (500 rows max). Uses 1 AI generation per started block of 25 rows from the daily quota. Requires an active subscription. ` +
+    'During a trial, written posts that contain a link are saved as drafts instead of being scheduled and are listed under trial_links_locked (links unlock when the plan starts).',
     {
       ...source,
       prompt: z.string().min(3).max(2000).describe('How the AI should turn each row into a post, e.g. "Write a birthday tribute for each artist with their best-known song. Attach the image."'),
@@ -74,7 +75,7 @@ export function registerCsvImportTools(server: McpServer, client: OpenTweetClien
       group_name: z.string().optional().describe('Label for this batch of posts. Default: the file name.'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users)'),
     },
-    { destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async (args) => {
       try {
         const { prompt, schedule, timezone, x_account_id } = args;
@@ -144,8 +145,20 @@ export function registerCsvImportTools(server: McpServer, client: OpenTweetClien
         if (failed.length) text += `\nRows lost to an AI error (import them again): ${failed.join(', ')}`;
         const tooLong = posts.filter(p => p.too_long).length;
         if (tooLong) text += `\n${tooLong} over the ${last.char_limit}-character limit; shorten before they publish.`;
+        const trialLocked = results.flatMap(({ offset, result }) => (result.trial_links_locked?.rows || []).map(n => n + offset));
+        if (trialLocked.length) text += `\nRows kept as drafts because they contain a link (trial_links_locked: links unlock when the plan starts, ${results.find(({ result }) => result.trial_links_locked)?.result.trial_links_locked?.activate_url}): ${trialLocked.join(', ')}`;
         if (stopped) text += `\n${stopped}`;
         text += `\nAI generations left today: ${last.usage.ai_generations_remaining} of ${last.usage.daily_limit}.`;
+
+        // Scheduled link posts past the link allowance: one forecast for the whole import.
+        if (results.some(({ result }) => result.link_warning)) {
+          try {
+            const f = await client.getLinkForecast();
+            if (f.message) text += `\n\nLink warning: ${f.message}\nSee opentweet_get_link_forecast for the posts, or opentweet_set_link_rule to change what happens.`;
+          } catch {
+            // advice only
+          }
+        }
 
         text += '\n\nPosts:';
         posts.forEach(p => {

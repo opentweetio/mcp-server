@@ -5,6 +5,7 @@ import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcont
 import { OpenTweetClient } from './api-client.js';
 import { registerPostTools } from './tools/posts.js';
 import { registerSchedulingTools } from './tools/scheduling.js';
+import { registerLinkRuleTools } from './tools/link-rule.js';
 import { registerAnalyticsTools } from './tools/analytics.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerMediaTools } from './tools/media.js';
@@ -17,8 +18,11 @@ import { registerContentGapTools } from './tools/content-gap.js';
 import { registerProfileAnalyticsTools } from './tools/profile-analytics.js';
 import { registerDmCampaignTools } from './tools/dm-campaigns.js';
 import { registerCsvImportTools } from './tools/csv-import.js';
+import { registerPdfImportTools } from './tools/pdf-import.js';
+import { registerTeamTools } from './tools/team.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
+import { finalizeTools } from './tool-titles.js';
 
 const PORT = parseInt(process.env.MCP_HTTP_PORT || '3002', 10);
 const BASE_URL = process.env.OPENTWEET_BASE_URL || 'https://opentweet.io';
@@ -26,15 +30,21 @@ const BASE_URL = process.env.OPENTWEET_BASE_URL || 'https://opentweet.io';
 // which in production is the internal Docker API address (http://app:3000).
 const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://opentweet.io';
 
-function createServer(apiKey: string, baseUrl: string): McpServer {
+// Endpoint variants. /mcp is the full server. /mcp/claude is the Claude
+// directory listing: the same tools minus AI image and video generation, which
+// the directory does not accept.
+type Variant = 'full' | 'claude';
+
+function createServer(apiKey: string, baseUrl: string, variant: Variant = 'full'): McpServer {
   const client = new OpenTweetClient({ apiKey, baseUrl });
-  const server = new McpServer({ name: 'opentweet', version: '1.7.0' });
+  const server = new McpServer({ name: 'opentweet', version: '1.8.0' });
 
   registerPostTools(server, client);
   registerSchedulingTools(server, client);
+  registerLinkRuleTools(server, client);
   registerAnalyticsTools(server, client);
   registerAccountTools(server, client);
-  registerMediaTools(server, client);
+  registerMediaTools(server, client, { localFiles: false, aiGeneration: variant !== 'claude' });
   registerEvergreenTools(server, client);
   registerArticleTools(server, client);
   registerInspirationTools(server, client);
@@ -44,6 +54,9 @@ function createServer(apiKey: string, baseUrl: string): McpServer {
   registerProfileAnalyticsTools(server, client);
   registerDmCampaignTools(server, client);
   registerCsvImportTools(server, client, { localFiles: false });
+  registerPdfImportTools(server, client, { localFiles: false });
+  registerTeamTools(server, client);
+  finalizeTools(server);
   registerResources(server, client);
   registerPrompts(server);
 
@@ -89,8 +102,24 @@ const protectedResourceMetadata = {
   resource_documentation: `${SITE_URL}/twitter-mcp-server`,
 };
 
-app.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], (_req, res) => {
+// ChatGPT plugin domain verification: the dashboard gives a token, which must be
+// served as plain text with nothing else. Set OPENAI_APPS_CHALLENGE on the server.
+app.get('/.well-known/openai-apps-challenge', (_req, res) => {
+  const token = process.env.OPENAI_APPS_CHALLENGE?.trim();
+  if (!token) {
+    res.status(404).type('text/plain').send('Not found');
+    return;
+  }
+  res.type('text/plain').send(token);
+});
+
+app.get(['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp'], (_req, res) => {
   res.json(protectedResourceMetadata);
+});
+
+// RFC 9728: the metadata for /mcp/claude names /mcp/claude as the resource.
+app.get('/.well-known/oauth-protected-resource/mcp/claude', (_req, res) => {
+  res.json({ ...protectedResourceMetadata, resource: `${MCP_PUBLIC_URL}/mcp/claude` });
 });
 
 // Older MCP clients (2025-03-26 spec) look for authorization server metadata on
@@ -109,10 +138,11 @@ app.get('/.well-known/oauth-authorization-server', (_req, res) => {
   });
 });
 
-function unauthorized(res: express.Response, message: string) {
+function unauthorized(res: express.Response, message: string, variant: Variant = 'full') {
+  const metadataUrl = variant === 'claude' ? `${RESOURCE_METADATA_URL}/mcp/claude` : RESOURCE_METADATA_URL;
   res.setHeader(
     'WWW-Authenticate',
-    `Bearer resource_metadata="${RESOURCE_METADATA_URL}", scope="mcp"`
+    `Bearer resource_metadata="${metadataUrl}", scope="mcp"`
   );
   res.status(401).json({ error: message });
 }
@@ -133,20 +163,20 @@ function normalizeProtocolVersion(req: express.Request) {
 }
 
 // MCP endpoint — POST handles JSON-RPC requests (stateless mode)
-app.post('/mcp', async (req, res) => {
+const handleMcp = (variant: Variant) => async (req: express.Request, res: express.Response) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    unauthorized(res, 'Missing or invalid Authorization header. Sign in with OAuth or use: Bearer ot_xxx');
+    unauthorized(res, 'Missing or invalid Authorization header. Sign in with OAuth or use: Bearer ot_xxx', variant);
     return;
   }
 
   const apiKey = authHeader.slice(7);
   if (!apiKey || !apiKey.startsWith('ot_')) {
-    unauthorized(res, 'Invalid API key. Keys must start with ot_');
+    unauthorized(res, 'Invalid API key. Keys must start with ot_', variant);
     return;
   }
 
-  const server = createServer(apiKey, BASE_URL);
+  const server = createServer(apiKey, BASE_URL, variant);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   transport.onerror = (err) => console.error(`MCP transport error: ${err.message}`);
   normalizeProtocolVersion(req);
@@ -158,13 +188,16 @@ app.post('/mcp', async (req, res) => {
 
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
-});
+};
+
+app.post('/mcp', handleMcp('full'));
+app.post('/mcp/claude', handleMcp('claude'));
 
 // GET on /mcp: real browsers and crawlers (which explicitly prefer text/html)
 // are sent to the marketing page so the endpoint stops surfacing a raw JSON 405
 // in search results. MCP clients (Accept: application/json, text/event-stream)
 // and generic */* callers still get the protocol-correct 405 — POST is unchanged.
-app.get('/mcp', (req, res) => {
+app.get(['/mcp', '/mcp/claude'], (req, res) => {
   if (req.accepts(['application/json', 'text/html']) === 'text/html') {
     res.redirect(301, `${SITE_URL}/twitter-mcp-server`);
     return;
@@ -172,9 +205,13 @@ app.get('/mcp', (req, res) => {
   res.status(405).json({ error: 'Method not allowed. Use POST for MCP requests (stateless mode).' });
 });
 
-app.delete('/mcp', (_req, res) => {
+app.delete(['/mcp', '/mcp/claude'], (_req, res) => {
   res.status(405).json({ error: 'Method not allowed. Use POST for MCP requests (stateless mode).' });
 });
+
+// Fail the deploy, not every request, when a tool is missing its title or hints.
+createServer('ot_startup_check', BASE_URL);
+createServer('ot_startup_check', BASE_URL, 'claude');
 
 app.listen(PORT, () => {
   console.log(`OpenTweet MCP HTTP server listening on port ${PORT}`);

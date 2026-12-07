@@ -9,7 +9,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
     {
       x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ x_account_id }) => {
       try {
         const data = await client.getEvergreenSettings(x_account_id) as {
@@ -51,7 +51,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       posting_times: z.array(z.string()).optional().describe('Array of posting times in "HH:mm" format (e.g. ["09:00", "17:00"])'),
       default_cooldown_days: z.number().int().min(1).max(90).optional().describe('Default days to wait before reposting (1-90)'),
     },
-    { destructiveHint: true, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async ({ enabled, posts_per_day, posting_times, default_cooldown_days }) => {
       try {
         const updates: Record<string, unknown> = {};
@@ -96,7 +96,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       paused: z.enum(['true', 'false']).optional().describe('Filter by paused status'),
       x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ page, limit, paused, x_account_id }) => {
       try {
         const data = await client.listEvergreenPosts({ page, limit, paused, x_account_id }) as {
@@ -156,7 +156,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       media_urls: z.array(z.string()).optional().describe('Media URLs for the post'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users)'),
     },
-    { destructiveHint: true, idempotentHint: false },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     async ({ post_id, text, category, cooldown_days, is_thread, thread_tweets, media_urls, x_account_id }) => {
       try {
         const requestData: Record<string, unknown> = {};
@@ -199,7 +199,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
     {
       id: z.string().describe('The evergreen post ID'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ id }) => {
       try {
         const data = await client.getEvergreenPost(id) as {
@@ -250,7 +250,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       cooldown_days: z.number().int().min(1).max(90).nullable().optional().describe('Custom cooldown days (1-90), or null to use the global default'),
       paused: z.boolean().optional().describe('Pause (true) or unpause (false) this post'),
     },
-    { destructiveHint: true, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async ({ id, cooldown_days, paused }) => {
       try {
         const updates: Record<string, unknown> = {};
@@ -285,7 +285,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
     {
       id: z.string().describe('The evergreen post ID to remove from pool'),
     },
-    { destructiveHint: true, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async ({ id }) => {
       try {
         const result = await client.removeEvergreenPost(id);
@@ -310,7 +310,7 @@ export function registerEvergreenTools(server: McpServer, client: OpenTweetClien
       source_id: z.string().optional().describe('Filter by source evergreen post ID to see history for a specific post'),
       x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ page, limit, source_id, x_account_id }) => {
       try {
         const data = await client.getEvergreenHistory({ page, limit, source_id, x_account_id }) as {

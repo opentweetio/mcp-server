@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OpenTweetClient } from '../api-client.js';
 
-interface ArticleResponse {
+export interface ArticleResponse {
   id: string;
   title: string;
   content_markdown: string;
@@ -14,12 +14,15 @@ interface ArticleResponse {
   article_url: string | null;
   failed_reason: string | null;
   x_account_id: string | null;
+  generating?: boolean;
+  generation_error?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-function formatArticle(a: ArticleResponse, includeBody = false): string {
-  let text = `ID: ${a.id}\nTitle: ${a.title}\nStatus: ${a.status}`;
+export function formatArticle(a: ArticleResponse, includeBody = false): string {
+  let text = `ID: ${a.id}\nTitle: ${a.title}\nStatus: ${a.status}${a.generating ? ' (still being written, do not publish yet)' : ''}`;
+  if (a.generation_error) text += `\nGeneration error: ${a.generation_error}`;
   if (a.scheduled_date) text += `\nScheduled: ${a.scheduled_date}`;
   if (a.published_date) text += `\nPublished: ${a.published_date}`;
   if (a.article_url) text += `\nURL: ${a.article_url}`;
@@ -45,7 +48,7 @@ export function registerArticleTools(server: McpServer, client: OpenTweetClient)
       publish_now: z.boolean().optional().describe('Publish to X immediately (mutually exclusive with scheduled_date)'),
       x_account_id: z.string().optional().describe('Target X account ID (for multi-account users)'),
     },
-    { destructiveHint: true, idempotentHint: false },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async ({ title, content_markdown, cover_image_url, scheduled_date, publish_now, x_account_id }) => {
       try {
         const requestData: Record<string, unknown> = { title, content_markdown };
@@ -80,7 +83,7 @@ export function registerArticleTools(server: McpServer, client: OpenTweetClient)
       limit: z.number().int().min(1).max(100).optional().describe('Results per page (default 20)'),
       x_account_id: z.string().optional().describe('Filter by X account ID (for multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ status, page, limit, x_account_id }) => {
       try {
         const data = await client.listArticles({ status, page, limit, x_account_id }) as {
@@ -110,7 +113,7 @@ export function registerArticleTools(server: McpServer, client: OpenTweetClient)
     {
       id: z.string().describe('The article ID'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ id }) => {
       try {
         const data = await client.getArticle(id) as { article: ArticleResponse };
@@ -135,7 +138,7 @@ export function registerArticleTools(server: McpServer, client: OpenTweetClient)
       scheduled_date: z.string().optional().describe('ISO 8601 datetime to (re)schedule, or empty string to unschedule'),
       x_account_id: z.string().optional().describe('Target X account ID'),
     },
-    { destructiveHint: true, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async ({ id, title, content_markdown, cover_image_url, scheduled_date, x_account_id }) => {
       try {
         const requestData: Record<string, unknown> = {};
@@ -162,7 +165,7 @@ export function registerArticleTools(server: McpServer, client: OpenTweetClient)
     {
       id: z.string().describe('The article ID'),
     },
-    { destructiveHint: true, idempotentHint: false },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async ({ id }) => {
       try {
         const data = await client.publishArticle(id) as { article: ArticleResponse };
@@ -183,7 +186,7 @@ export function registerArticleTools(server: McpServer, client: OpenTweetClient)
     {
       id: z.string().describe('The article ID'),
     },
-    { destructiveHint: true, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async ({ id }) => {
       try {
         await client.deleteArticle(id);

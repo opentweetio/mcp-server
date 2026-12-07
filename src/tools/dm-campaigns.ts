@@ -94,7 +94,7 @@ export function registerDmCampaignTools(server: McpServer, client: OpenTweetClie
       score_threshold: z.number().int().min(0).max(100).optional().describe('Minimum AI qualification score (0-100) for a lead to reach the approval queue. Default 60.'),
       accept_policy: z.boolean().describe('Must be true to confirm you accept OpenTweet\'s acceptable-use policy for cold outreach (no spam, honor opt-outs). The campaign cannot be created without it.'),
     },
-    { destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async ({ name, x_account_id, sources, icp_prompt, message_brief, limits, rules_filter, score_threshold, accept_policy }) => {
       if (!accept_policy) {
         return {
@@ -134,7 +134,7 @@ export function registerDmCampaignTools(server: McpServer, client: OpenTweetClie
     'dm_campaign_list',
     'List your outbound DM campaigns with their status and funnel stats (found, qualified, approved, sent, replied). Read-only.',
     {},
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async () => {
       try {
         const data = asRecord(await client.listDmCampaigns());
@@ -160,7 +160,7 @@ export function registerDmCampaignTools(server: McpServer, client: OpenTweetClie
     {
       campaign_id: z.string().describe('The campaign ID (from dm_campaign_list or dm_campaign_create).'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ campaign_id }) => {
       try {
         const data = asRecord(await client.getDmCampaign(campaign_id));
@@ -211,7 +211,7 @@ export function registerDmCampaignTools(server: McpServer, client: OpenTweetClie
       ]).optional().describe('Filter by lead state. Use "qualified" to see the leads waiting for human approval.'),
       page: z.number().int().min(1).optional().describe('Page number (default 1).'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ campaign_id, state, page }) => {
       try {
         const data = asRecord(await client.listDmLeads(campaign_id, { state, page }));
@@ -248,7 +248,7 @@ export function registerDmCampaignTools(server: McpServer, client: OpenTweetClie
       lead_id: z.string().describe('The lead ID to approve (from dm_leads_list).'),
       final_message: z.string().max(1000).optional().describe('Optional final DM text to send instead of the AI draft. No links, no em dashes; keep under 280 characters for reliable delivery.'),
     },
-    { destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     async ({ campaign_id, lead_id, final_message }) => {
       try {
         const data = asRecord(await client.updateDmLead(campaign_id, lead_id, {
@@ -277,7 +277,7 @@ export function registerDmCampaignTools(server: McpServer, client: OpenTweetClie
     {
       campaign_id: z.string().describe('The campaign ID.'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ campaign_id }) => {
       try {
         const data = asRecord(await client.getDmInbox(campaign_id));

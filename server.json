@@ -1,25 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.opentweet/mcp",
-  "description": "Schedule and publish posts and threads on X, Bluesky and LinkedIn from any AI assistant. 44 tools.",
+  "description": "Schedule and publish posts and threads on X, Bluesky and LinkedIn from any AI assistant. 56 tools.",
   "repository": {
     "url": "https://github.com/opentweetio/mcp-server",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "websiteUrl": "https://opentweet.io/twitter-mcp-server",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.opentweet.io/mcp",
-      "headers": [
-        {
-          "name": "Authorization",
-          "description": "Bearer token using your OpenTweet API key (ot_ prefix) from opentweet.io/developer",
-          "isRequired": true,
-          "isSecret": true
-        }
-      ]
+      "url": "https://mcp.opentweet.io/mcp"
     }
   ],
   "packages": [

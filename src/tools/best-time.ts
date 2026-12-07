@@ -106,7 +106,7 @@ export function registerBestTimeTools(server: McpServer, client: OpenTweetClient
     {
       x_account_id: z.string().optional().describe('Filter to a specific connected X account (for multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ x_account_id }) => {
       try {
         const data = (await client.getBestTimes(x_account_id)) as BestTimePayload;
@@ -126,7 +126,7 @@ export function registerBestTimeTools(server: McpServer, client: OpenTweetClient
     {
       x_account_id: z.string().optional().describe('Analyze a specific connected X account (for multi-account users)'),
     },
-    { destructiveHint: false, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async ({ x_account_id }) => {
       try {
         const data = (await client.analyzeBestTimes(x_account_id)) as { profile?: BestTimePayload & {

@@ -13,7 +13,7 @@ export function registerAnalyticsTools(server: McpServer, client: OpenTweetClien
       sort_by: z.string().optional().describe('Sort tweet analytics by metric (e.g. "impressions", "engagement_rate"). Only for type="tweets".'),
       x_account_id: z.string().optional().describe('Filter analytics by X account ID (for multi-account users)'),
     },
-    { readOnlyHint: true },
+    { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ type = 'overview', period, sort_by, x_account_id }) => {
       try {
         if (type === 'overview') {
